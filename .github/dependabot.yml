@@ -1,0 +1,36 @@
+# Weekly, grouped updates: one pull request per ecosystem per week at most.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      npm-dependencies:
+        patterns: ['*']
+        update-types: [minor, patch]
+    # typescript-eslint supports TypeScript < 6.1 and jsx-a11y supports ESLint <= 9: these majors
+    # wait until the plugins support them.
+    ignore:
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      - dependency-name: eslint
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@eslint/js'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      github-actions:
+        patterns: ['*']

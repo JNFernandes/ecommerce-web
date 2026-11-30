@@ -24,6 +24,10 @@ npm run e2e             # Playwright against the production build
 `npm run check` runs all five in this order. Never commit a failing gate; warnings are blocking.
 Run `npm run e2e` before finishing a story that changes a critical flow.
 
+CI also runs Lighthouse CI (performance ≥ 90, accessibility ≥ 95, CLS ≤ 0.1), the PR title and
+branch-name rules, actionlint, and `security.yml` (gitleaks, npm audit, CodeQL). Pin new actions by
+commit SHA.
+
 ## Rules summary
 
 - **Layers:** app → features → shared. No feature-to-feature imports; shared never imports up
