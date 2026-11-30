@@ -1,0 +1,123 @@
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it, vi } from 'vitest';
+import { server } from '@/shared/test/server';
+import { createSseParser, streamSse, type SseMessage } from './sse';
+
+function collect() {
+  const messages: SseMessage[] = [];
+  const parser = createSseParser((m) => messages.push(m));
+  return { messages, parser };
+}
+
+function sseResponse(chunks: readonly string[]) {
+  return new HttpResponse(chunks.join(''), { headers: { 'Content-Type': 'text/event-stream' } });
+}
+
+/**
+ * Replaces fetch with a stream that sends `text` and then stays open until the request is
+ * aborted, like a stalled server. (A socket-level mock cannot model an open stream cleanly.)
+ */
+function stubOpenStream(text: string) {
+  vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(text));
+        init.signal?.addEventListener('abort', () => {
+          controller.error(new DOMException('Aborted', 'AbortError'));
+        });
+      },
+    });
+    return Promise.resolve(
+      new Response(body, { headers: { 'Content-Type': 'text/event-stream' } }),
+    );
+  });
+}
+
+describe('createSseParser', () => {
+  it('should_dispatch_an_event_on_a_blank_line', () => {
+    const { messages, parser } = collect();
+    parser.push('id: 1\nevent: token\ndata: {"text":"Hi"}\n\n');
+    expect(messages).toEqual([{ id: '1', event: 'token', data: '{"text":"Hi"}' }]);
+  });
+
+  it('should_join_events_split_across_chunks_and_crlf_lines', () => {
+    const { messages, parser } = collect();
+    parser.push('event: tok');
+    parser.push('en\r\ndata: a\r\n');
+    parser.push('data: b\r\n\r\n');
+    expect(messages).toEqual([{ id: undefined, event: 'token', data: 'a\nb' }]);
+  });
+
+  it('should_ignore_keep_alive_comments_and_unknown_fields', () => {
+    const { messages, parser } = collect();
+    parser.push(': keep-alive\n\nretry: 1000\nfoo\n\n');
+    expect(messages).toEqual([]);
+  });
+
+  it('should_default_the_event_name_and_flush_on_end', () => {
+    const { messages, parser } = collect();
+    parser.push('data:no-space');
+    parser.end();
+    expect(messages).toEqual([{ id: undefined, event: 'message', data: 'no-space' }]);
+  });
+});
+
+describe('streamSse', () => {
+  it('should_post_with_the_event_stream_accept_header_and_deliver_every_event', async () => {
+    let accept: string | null = null;
+    let requestId: string | null = null;
+    server.use(
+      http.post('/api/stream', ({ request }) => {
+        accept = request.headers.get('Accept');
+        requestId = request.headers.get('X-Request-Id');
+        return sseResponse(['event: a\ndata: 1\n\n: keep-alive\n\n', 'event: b\ndata: 2\n\n']);
+      }),
+    );
+    const onMessage = vi.fn();
+    await streamSse('/stream', { body: { content: 'hi' }, onMessage });
+    expect(accept).toBe('text/event-stream');
+    expect(requestId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(onMessage.mock.calls.map(([m]) => (m as SseMessage).event)).toEqual(['a', 'b']);
+  });
+
+  it('should_reject_with_the_normalised_error_before_the_stream_opens', async () => {
+    server.use(
+      http.post('/api/stream', () =>
+        HttpResponse.json({ code: 'STREAM_ACTIVE', message: 'busy' }, { status: 409 }),
+      ),
+    );
+    await expect(streamSse('/stream', { body: {}, onMessage: vi.fn() })).rejects.toMatchObject({
+      code: 'STREAM_ACTIVE',
+      messageKey: 'conflict',
+    });
+  });
+
+  it('should_time_out_when_the_stream_goes_silent', async () => {
+    stubOpenStream('event: a\ndata: 1\n\n');
+    const onMessage = vi.fn();
+    await expect(
+      streamSse('/stream', { body: {}, onMessage, idleTimeoutMs: 20 }),
+    ).rejects.toMatchObject({ code: 'TIMEOUT' });
+    expect(onMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('should_stop_when_the_caller_aborts_mid_stream', async () => {
+    stubOpenStream('event: a\ndata: 1\n\n');
+    const controller = new AbortController();
+    const done = streamSse('/stream', {
+      body: {},
+      signal: controller.signal,
+      onMessage: () => {
+        controller.abort();
+      },
+    });
+    await expect(done).rejects.toMatchObject({ code: 'ABORTED' });
+  });
+
+  it('should_reject_a_success_response_that_is_not_an_event_stream', async () => {
+    server.use(http.post('/api/stream', () => HttpResponse.json({ ok: true })));
+    await expect(streamSse('/stream', { body: {}, onMessage: vi.fn() })).rejects.toMatchObject({
+      code: 'INVALID_RESPONSE',
+    });
+  });
+});
