@@ -1,0 +1,82 @@
+# ecommerce-web
+
+The React storefront of the polyglot e-commerce platform (Orders, Payments, Inventory,
+Notifications, Identity and AI services). It will offer customers a catalog, a cart and checkout,
+live order tracking, notifications and an AI assistant, and administrators an admin area.
+
+> **Status: bootstrap.** The tooling, API layer, session handling, design system and app shell are
+> in place. No product feature exists yet; features arrive with their user stories.
+
+The rules for this repository are in the constitution,
+[`.specify/memory/constitution.md`](.specify/memory/constitution.md). The design system is
+documented in [`docs/design-system.md`](docs/design-system.md).
+
+## Requirements
+
+- **Node 24** (see `.nvmrc`) and npm.
+- **The platform running at `http://localhost:8090`**: the API gateway from
+  [`ecommerce-infra`](../ecommerce-infra) (`docker compose --profile apps up -d`). The app renders
+  its shell without it, but every API call needs it.
+
+## Getting started
+
+```bash
+npm ci
+cp .env.example .env     # optional: VITE_API_BASE_URL defaults to /api
+npm run dev              # http://localhost:5173
+```
+
+In development and preview, Vite proxies `/api` unchanged to `http://localhost:8090`, where the
+gateway strips only `/api` (`/api/orders` reaches Orders as `/orders`). The browser talks to one
+origin, so no CORS setup is needed. The design-system styleguide is at
+`http://localhost:5173/styleguide` in development only.
+
+## Scripts
+
+| Script                  | What it does                                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `npm run dev`           | Vite dev server on port 5173 with the `/api` proxy                                                                       |
+| `npm run build`         | Production build, then the bundle-size check (initial JS ≤ 200 kB gzipped, each lazy chunk ≤ 100 kB)                     |
+| `npm run preview`       | Serves the production build (port 4173), with the same proxy                                                             |
+| `npm run lint`          | ESLint with zero warnings: typescript-eslint, react-hooks, jsx-a11y, import boundaries, no `console`, design-token rules |
+| `npm run format`        | Formats everything with Prettier                                                                                         |
+| `npm run format:check`  | Fails on unformatted files                                                                                               |
+| `npm run typecheck`     | `tsc --noEmit`, strict with `noUncheckedIndexedAccess`                                                                   |
+| `npm run test`          | Vitest (unit, component, contract); MSW fails any unhandled request, so tests never touch the network                    |
+| `npm run test:coverage` | Tests with coverage; fails below 80% lines on `src/features` and `src/shared`                                            |
+| `npm run e2e`           | Playwright against the production build (`npx playwright install chromium` once)                                         |
+| `npm run check`         | The quality gate: lint → format:check → typecheck → test:coverage → build. CI runs it                                    |
+
+## Folder layout
+
+```text
+src/
+  app/           bootstrap: entry, providers, routes, layout, error boundaries, pages, styleguide
+  features/      one folder per feature (auth, catalog, cart, checkout, orders, notifications,
+                 assistant, admin); none yet
+  shared/
+    api/         HTTP client, 401 handler, GraphQL and SSE helpers, typed service modules
+    ui/          design-system primitives
+    lib/         logger, error-report hook, pure helpers
+    store/       in-memory session store and the Zustand UI store
+    test/        test setup, MSW server, render and axe helpers
+e2e/             Playwright tests
+scripts/         bundle-size check
+docs/
+  adr/           architecture decision records
+  design-system.md
+  api-assumptions.md
+```
+
+Imports flow **app → features → shared**; a feature never imports another feature, and `shared`
+never imports `features` or `app`. ESLint enforces it. Each folder's `README.md` states its
+responsibility and allowed imports.
+
+## Documentation
+
+- Constitution: [`.specify/memory/constitution.md`](.specify/memory/constitution.md)
+- Design system: [`docs/design-system.md`](docs/design-system.md)
+- API assumptions and open questions: [`docs/api-assumptions.md`](docs/api-assumptions.md)
+- Architecture decisions: [`docs/adr/`](docs/adr/README.md)
+- Contracts (source of truth): each service's `README.md`, `ecommerce-infra/docs/events.md`,
+  `ecommerce-ai/docs/chat-contract.md`
