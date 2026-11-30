@@ -34,7 +34,7 @@ describe('AppHeader', () => {
     expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
     expect(screen.getByRole('link', { name: 'Notifications, 3 unread' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Cart, 1 item' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Your account' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'AB, Your account' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Shop' })).toHaveAttribute('href', '/');
     await expectNoA11yViolations(container);
   });

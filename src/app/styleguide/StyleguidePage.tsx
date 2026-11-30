@@ -1,0 +1,401 @@
+import { useState, type ReactNode } from 'react';
+import { ApprovalCard } from '@/shared/ui/ApprovalCard';
+import { AppHeader } from '@/shared/ui/AppHeader';
+import { Button } from '@/shared/ui/Button';
+import { Checkbox } from '@/shared/ui/Checkbox';
+import { Dialog } from '@/shared/ui/Dialog';
+import { EmptyState } from '@/shared/ui/EmptyState';
+import { ErrorState } from '@/shared/ui/ErrorState';
+import { OrderRail } from '@/shared/ui/OrderRail';
+import { ProductPlate } from '@/shared/ui/ProductPlate';
+import { QuantityStepper } from '@/shared/ui/QuantityStepper';
+import { SearchField } from '@/shared/ui/SearchField';
+import { Select } from '@/shared/ui/Select';
+import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
+import { StatusBadge } from '@/shared/ui/StatusBadge';
+import { TextField } from '@/shared/ui/TextField';
+import { Toast } from '@/shared/ui/Toast';
+
+const TOKENS = [
+  ['bone', 'bg-bone'],
+  ['paper', 'bg-paper'],
+  ['ink', 'bg-ink'],
+  ['ink-soft', 'bg-ink-soft'],
+  ['line', 'bg-line'],
+  ['line-strong', 'bg-line-strong'],
+  ['spruce', 'bg-spruce'],
+  ['spruce-hover', 'bg-spruce-hover'],
+  ['spruce-tint', 'bg-spruce-tint'],
+  ['amber-tint', 'bg-amber-tint'],
+  ['amber-text', 'bg-amber-text'],
+  ['brick', 'bg-brick'],
+  ['brick-text', 'bg-brick-text'],
+  ['brick-tint', 'bg-brick-tint'],
+] as const;
+
+const FAR_FUTURE = '2099-01-01T10:12:00Z';
+const PAST = '2020-01-01T10:12:00Z';
+const noop = () => undefined;
+
+function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4 border-t border-line pt-6">
+      <h2 className="text-xl font-semibold text-ink">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Row({ children }: { readonly children: ReactNode }) {
+  return <div className="flex flex-wrap items-start gap-4">{children}</div>;
+}
+
+const approvalSummary = [
+  { label: 'Order', value: '3f2a9c1e-7b4d-4e5f-8a6b-1c2d3e4f5a6b' },
+  { label: 'Status', value: <StatusBadge status="PENDING" /> },
+  { label: 'Total', value: '59.90' },
+];
+
+/** Development-only catalogue of every primitive in every state (principle VI). */
+export function StyleguidePage() {
+  const [quantity, setQuantity] = useState(2);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [checked, setChecked] = useState(true);
+
+  return (
+    <div className="flex flex-col gap-10">
+      <title>Styleguide</title>
+      <header className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold text-ink">Styleguide</h1>
+        <p className="max-w-prose text-ink-soft">
+          Every primitive in every state. Development builds only. Documented in
+          docs/design-system.md.
+        </p>
+      </header>
+
+      <Section title="Tokens">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+          {TOKENS.map(([name, swatch]) => (
+            <li key={name} className="flex flex-col gap-1 text-sm">
+              <span
+                aria-hidden="true"
+                className={`h-12 rounded-control border border-line ${swatch}`}
+              />
+              <span className="font-semibold">{name}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-ink">
+          Schibsted Grotesk with tabular numbers: 0123456789, 1111.11, 9999.99
+        </p>
+        <Row>
+          <span className="rounded-image border border-ink-soft px-3 py-2">radius image (6)</span>
+          <span className="rounded-control border border-ink-soft px-3 py-2">
+            radius control (8)
+          </span>
+          <span className="rounded-panel border border-ink-soft px-3 py-2">radius panel (10)</span>
+        </Row>
+      </Section>
+
+      <Section title="Button">
+        <Row>
+          <Button>Place order</Button>
+          <Button variant="outline">Add to cart</Button>
+          <Button variant="neutral">Keep order</Button>
+          <Button variant="danger">Cancel order</Button>
+          <Button disabled>Placing order…</Button>
+        </Row>
+      </Section>
+
+      <Section title="Form fields">
+        <div className="grid gap-6 md:grid-cols-2">
+          <TextField label="Email" type="email" autoComplete="email" />
+          <TextField label="Name" hint="As it should appear on your orders." />
+          <TextField label="Password" type="password" error="Enter at least 10 characters" />
+          <TextField label="Customer id" value="cust-fake-1" disabled readOnly />
+          <SearchField label="Search products" placeholder="Search products" />
+          <SearchField label="Search orders" hideLabel placeholder="Search orders" />
+          <Select label="Status" defaultValue="">
+            <option value="">Any status</option>
+            <option value="PENDING">Pending</option>
+            <option value="CONFIRMED">Confirmed</option>
+            <option value="CANCELLED">Cancelled</option>
+          </Select>
+          <Select label="Sort by" error="Choose how to sort" defaultValue="">
+            <option value="">Choose…</option>
+          </Select>
+          <Select label="Disabled select" disabled>
+            <option>Unavailable</option>
+          </Select>
+          <div className="flex flex-col gap-2">
+            <Checkbox
+              label="Email me order updates"
+              checked={checked}
+              onChange={(e) => {
+                setChecked(e.currentTarget.checked);
+              }}
+            />
+            <Checkbox label="Not checked" hint="With a hint." />
+            <Checkbox label="Disabled" disabled />
+          </div>
+          <QuantityStepper label="Quantity" value={quantity} onChange={setQuantity} max={5} />
+          <QuantityStepper label="Disabled quantity" value={1} onChange={noop} disabled />
+        </div>
+      </Section>
+
+      <Section title="Status badge">
+        <Row>
+          <StatusBadge status="PENDING" />
+          <StatusBadge status="CONFIRMED" />
+          <StatusBadge status="CANCELLED" />
+          <StatusBadge status="SOMETHING_NEW" />
+        </Row>
+      </Section>
+
+      <Section title="Loading, empty and error states">
+        <LoadingRegion label="Loading your orders" delayMs={0}>
+          <Skeleton className="h-6 w-48" />
+          <Skeleton className="h-4 w-full max-w-prose" />
+          <Skeleton className="h-4 w-2/3 max-w-prose" />
+        </LoadingRegion>
+        <EmptyState
+          headingLevel={3}
+          title="No orders yet"
+          description="Orders you place show up here, with their live status."
+          action={<Button variant="outline">Browse products</Button>}
+        />
+        <ErrorState
+          headingLevel={3}
+          title="We couldn't load your orders"
+          description="Check your connection and try again."
+          onRetry={noop}
+          requestId="req-fake-0001"
+        />
+        <ErrorState
+          headingLevel={3}
+          title="This order doesn't exist"
+          description="Check the link, or find the order in your order list."
+        />
+      </Section>
+
+      <Section title="Toast">
+        <ol className="flex max-w-96 flex-col gap-2">
+          <Toast
+            toast={{
+              id: 1,
+              tone: 'success',
+              title: 'Order placed',
+              description: 'Order 3f2a9c1e.',
+            }}
+            onDismiss={noop}
+            durationMs={Number.MAX_SAFE_INTEGER}
+          />
+          <Toast
+            toast={{ id: 2, tone: 'danger', title: "Your order wasn't placed" }}
+            onDismiss={noop}
+            durationMs={Number.MAX_SAFE_INTEGER}
+          />
+          <Toast
+            toast={{ id: 3, tone: 'neutral', title: 'Cart updated' }}
+            onDismiss={noop}
+            durationMs={Number.MAX_SAFE_INTEGER}
+          />
+        </ol>
+      </Section>
+
+      <Section title="Dialog">
+        <Row>
+          <Button
+            variant="danger"
+            onClick={() => {
+              setDialogOpen(true);
+            }}
+          >
+            Cancel order
+          </Button>
+        </Row>
+        <Dialog
+          open={dialogOpen}
+          onClose={() => {
+            setDialogOpen(false);
+          }}
+          title="Cancel this order?"
+          description="Order 3f2a9c1e will be cancelled and its items released. This can't be undone."
+          footer={
+            <>
+              <Button
+                variant="neutral"
+                onClick={() => {
+                  setDialogOpen(false);
+                }}
+              >
+                Keep order
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  setDialogOpen(false);
+                }}
+              >
+                Cancel order
+              </Button>
+            </>
+          }
+        />
+      </Section>
+
+      <Section title="Product plate">
+        <Row>
+          <div className="w-32">
+            <ProductPlate name="Wireless Mouse" />
+          </div>
+          <div className="w-32">
+            <ProductPlate name="Webcam HD" />
+          </div>
+        </Row>
+      </Section>
+
+      <Section title="Order rail">
+        <div className="grid gap-8 md:grid-cols-2">
+          <OrderRail
+            label="Confirmed order"
+            steps={[
+              {
+                id: 'a',
+                at: '2026-11-25T10:00:00Z',
+                title: 'Order placed',
+                source: 'Orders',
+                state: 'done',
+              },
+              {
+                id: 'b',
+                at: '2026-11-25T10:00:02Z',
+                title: 'Payment processed',
+                source: 'Payments',
+                state: 'done',
+              },
+              { id: 'c', at: null, title: 'Stock reserved', source: 'Inventory', state: 'pending' },
+            ]}
+          />
+          <OrderRail
+            label="Cancelled order"
+            steps={[
+              {
+                id: 'a',
+                at: '2026-11-25T10:00:00Z',
+                title: 'Order placed',
+                source: 'Orders',
+                state: 'done',
+              },
+              {
+                id: 'b',
+                at: '2026-11-25T10:00:02Z',
+                title: 'Payment failed',
+                source: 'Payments',
+                state: 'failed',
+              },
+              {
+                id: 'c',
+                at: '2026-11-25T10:00:03Z',
+                title: 'Order cancelled',
+                source: 'Orders',
+                state: 'terminal',
+              },
+            ]}
+          />
+        </div>
+      </Section>
+
+      <Section title="Approval card">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <ApprovalCard
+            title="Cancel order 3f2a9c1e"
+            summary={approvalSummary}
+            expiresAt={FAR_FUTURE}
+            approveLabel="Cancel order"
+            declineLabel="Keep order"
+            onApprove={noop}
+            onDecline={noop}
+          />
+          <ApprovalCard
+            title="Cancel order 3f2a9c1e (cancelled)"
+            summary={approvalSummary}
+            expiresAt={FAR_FUTURE}
+            approveLabel="Cancel order"
+            declineLabel="Keep order"
+            onApprove={noop}
+            onDecline={noop}
+            outcome={{ tone: 'done', text: 'Order cancelled.' }}
+          />
+          <ApprovalCard
+            title="Cancel order 3f2a9c1e (declined)"
+            summary={approvalSummary}
+            expiresAt={FAR_FUTURE}
+            approveLabel="Cancel order"
+            declineLabel="Keep order"
+            onApprove={noop}
+            onDecline={noop}
+            outcome={{ tone: 'neutral', text: 'Not approved: nothing changed.' }}
+          />
+          <ApprovalCard
+            title="Cancel order 3f2a9c1e (failed)"
+            summary={approvalSummary}
+            expiresAt={FAR_FUTURE}
+            approveLabel="Cancel order"
+            declineLabel="Keep order"
+            onApprove={noop}
+            onDecline={noop}
+            outcome={{ tone: 'failed', text: 'The cancellation could not be confirmed.' }}
+          />
+          <ApprovalCard
+            title="Cancel order 3f2a9c1e (expired)"
+            summary={approvalSummary}
+            expiresAt={PAST}
+            approveLabel="Cancel order"
+            declineLabel="Keep order"
+            onApprove={noop}
+            onDecline={noop}
+          />
+        </div>
+      </Section>
+
+      <Section title="App header">
+        <div className="flex flex-col gap-4 rounded-panel border border-line">
+          <AppHeader
+            brand="Shop"
+            navLabel="Example, signed in"
+            nav={[
+              { to: '/', label: 'Home' },
+              { to: '/styleguide', label: 'Styleguide' },
+            ]}
+            notificationsHref="/notifications"
+            unreadNotifications={3}
+            cartHref="/cart"
+            cartCount={2}
+            assistantOpen={false}
+            onAssistantClick={noop}
+            user={{ label: 'Your account', initials: 'AB', href: '/account' }}
+            signInHref="/sign-in"
+          />
+          <AppHeader
+            brand="Shop"
+            navLabel="Example, signed out"
+            nav={[{ to: '/', label: 'Home' }]}
+            notificationsHref="/notifications"
+            unreadNotifications={0}
+            cartHref="/cart"
+            cartCount={0}
+            assistantOpen
+            onAssistantClick={noop}
+            user={null}
+            signInHref="/sign-in"
+          />
+        </div>
+        <p className="text-ink-soft">
+          PageShell frames this page: skip link, header and a main area at most 1240px wide with
+          24px gutters.
+        </p>
+      </Section>
+    </div>
+  );
+}

@@ -28,7 +28,8 @@ interface ToastProps {
 
 /** One dismissible message; dismisses itself after `durationMs` (never under 5 s). */
 export function Toast({ toast, onDismiss, durationMs = 6_000 }: ToastProps) {
-  const duration = Math.max(MIN_TOAST_MS, durationMs);
+  // Clamped to the largest delay setTimeout supports.
+  const duration = Math.min(Math.max(MIN_TOAST_MS, durationMs), 2_147_483_647);
   useEffect(() => {
     const timer = setTimeout(() => {
       onDismiss(toast.id);

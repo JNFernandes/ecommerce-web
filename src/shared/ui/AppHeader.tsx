@@ -27,6 +27,8 @@ export interface AppHeaderProps {
   /** Signed-in user, or `null` to show the sign-in link. */
   readonly user: HeaderUser | null;
   readonly signInHref: string;
+  /** Accessible name of the navigation landmark; unique when several headers are shown. */
+  readonly navLabel?: string;
 }
 
 const iconButton =
@@ -64,6 +66,7 @@ export function AppHeader({
   onAssistantClick,
   user,
   signInHref,
+  navLabel = 'Main',
 }: AppHeaderProps) {
   return (
     <header className="border-b border-line bg-paper">
@@ -71,12 +74,13 @@ export function AppHeader({
         <Link to="/" className="rounded-control text-xl font-bold tracking-tight text-ink">
           {brand}
         </Link>
-        <nav aria-label="Main" className="order-last w-full sm:order-none sm:w-auto sm:flex-1">
+        <nav aria-label={navLabel} className="order-last w-full sm:order-none sm:w-auto sm:flex-1">
           <ul className="flex flex-wrap gap-1">
             {nav.map((item) => (
               <li key={item.to}>
                 <NavLink
                   to={item.to}
+                  end={item.to === '/'}
                   className={({ isActive }) =>
                     cn(
                       'inline-flex min-h-11 items-center rounded-control px-3 text-sm font-semibold',
@@ -119,10 +123,10 @@ export function AppHeader({
           {user ? (
             <Link
               to={user.href}
-              aria-label={user.label}
               className="ml-1 inline-flex size-11 items-center justify-center rounded-full bg-spruce text-sm font-semibold text-paper"
             >
-              <span aria-hidden="true">{user.initials}</span>
+              {user.initials}
+              <span className="sr-only">, {user.label}</span>
             </Link>
           ) : (
             <Link
