@@ -7,6 +7,41 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+/** Principle II: no HTML injection, no browser storage, no token-less EventSource. */
+const securitySyntax = [
+  {
+    selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+    message: 'dangerouslySetInnerHTML is prohibited (constitution principle II).',
+  },
+  {
+    selector:
+      'MemberExpression[object.name=/^(localStorage|sessionStorage)$/], MemberExpression[property.name=/^(localStorage|sessionStorage)$/]',
+    message: 'Browser storage is prohibited for session and personal data (principle II).',
+  },
+  {
+    selector: "NewExpression[callee.name='EventSource']",
+    message: 'EventSource cannot send the Authorization header; use the shared/api SSE client.',
+  },
+];
+
+/** Principle VI: tokens only. */
+const designSyntax = [
+  {
+    selector:
+      'Literal[value=/#[0-9a-fA-F]{3,8}\\b/], TemplateElement[value.raw=/#[0-9a-fA-F]{3,8}\\b/]',
+    message: 'Ad-hoc hex colours are prohibited: use a design token (docs/design-system.md).',
+  },
+  {
+    selector:
+      'Literal[value=/\\[[^\\]]*(\\d+px|#|rgb|hsl|oklch)[^\\]]*\\]/], TemplateElement[value.raw=/\\[[^\\]]*(\\d+px|#|rgb|hsl|oklch)[^\\]]*\\]/]',
+    message: 'Arbitrary Tailwind colour or pixel values are prohibited: use a design token.',
+  },
+  {
+    selector: "JSXAttribute[name.name='style']",
+    message: 'Inline styles are prohibited in features and primitives: use tokens and utilities.',
+  },
+];
+
 export default tseslint.config(
   {
     ignores: [
@@ -40,20 +75,22 @@ export default tseslint.config(
       'no-empty': ['error', { allowEmptyCatch: false }],
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
       // Principle II: never inject HTML.
+      'no-restricted-syntax': ['error', ...securitySyntax],
+    },
+  },
+  {
+    // Principle VI: features and primitives use tokens, never ad-hoc colours, pixels or styles.
+    files: ['src/features/**/*.{ts,tsx}', 'src/shared/ui/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: { 'no-restricted-syntax': ['error', ...securitySyntax, ...designSyntax] },
+  },
+  {
+    // Tests may read browser storage to assert that nothing was written there.
+    files: ['**/*.test.{ts,tsx}'],
+    rules: {
       'no-restricted-syntax': [
         'error',
-        {
-          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
-          message: 'dangerouslySetInnerHTML is prohibited (constitution principle II).',
-        },
-        {
-          selector: 'MemberExpression[object.name=/^(localStorage|sessionStorage)$/]',
-          message: 'Browser storage is prohibited for session and personal data (principle II).',
-        },
-        {
-          selector: "NewExpression[callee.name='EventSource']",
-          message: 'EventSource cannot send the Authorization header; use shared/api SSE client.',
-        },
+        ...securitySyntax.filter((rule) => !rule.selector.includes('Storage')),
       ],
     },
   },
