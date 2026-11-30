@@ -3,8 +3,6 @@
 #               build with the bundle budgets), npm audit at high severity
 #   lighthouse  Lighthouse CI on the production build: performance >= 90, accessibility >= 95,
 #               CLS <= 0.1 (principle IX)
-#   pr-rules    pull requests only: Conventional Commits title with a scope (squash-merge message)
-#               and the branch naming convention (principle XIII)
 #   actionlint  the workflows themselves are valid
 #   e2e         Playwright smoke with axe; non-blocking until stories add critical flows
 name: CI
@@ -61,31 +59,6 @@ jobs:
           name: lighthouse-reports
           path: .lighthouseci/
           retention-days: 7
-
-  pr-rules:
-    name: Pull request rules
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Conventional Commits title with a scope
-        env:
-          TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          pattern='^(feat|fix|chore|docs|test|refactor|perf|ci|build|style|revert)\([A-Za-z0-9._-]+\)!?: .+'
-          if ! printf '%s' "$TITLE" | grep -Eq "$pattern"; then
-            echo "::error::PR title must follow Conventional Commits with a scope, e.g. 'feat(US-04): my orders with live status'."
-            exit 1
-          fi
-      - name: Branch naming convention
-        env:
-          BRANCH: ${{ github.head_ref }}
-        run: |
-          pattern='^((feature|fix)/US-[0-9]+-[a-z0-9-]+|chore/[a-z0-9-]+|dependabot/.+)$'
-          if ! printf '%s' "$BRANCH" | grep -Eq "$pattern"; then
-            echo "::error::Branch must be feature/US-XX-short-description, fix/US-XX-short-description or chore/short-description."
-            exit 1
-          fi
 
   actionlint:
     name: Workflow lint

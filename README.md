@@ -49,15 +49,15 @@ origin, so no CORS setup is needed. The design-system styleguide is at
 
 ## Continuous integration
 
-| Workflow         | Job                                                                                                          | Blocking                             |
-| ---------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
-| `ci.yml`         | Quality gate: `npm ci`, `npm run check`, `npm audit --audit-level=high`                                      | yes                                  |
-| `ci.yml`         | Lighthouse CI on the production build (`lighthouserc.json`): performance ≥ 90, accessibility ≥ 95, CLS ≤ 0.1 | yes                                  |
-| `ci.yml`         | Pull request rules: Conventional Commits title with a scope, branch naming convention                        | yes                                  |
-| `ci.yml`         | actionlint on the workflows                                                                                  | yes                                  |
-| `ci.yml`         | Playwright smoke with axe                                                                                    | no, until stories add critical flows |
-| `security.yml`   | gitleaks (full history), npm audit, CodeQL (TypeScript and Actions); also weekly                             | yes                                  |
-| `dependabot.yml` | Weekly grouped updates for npm and GitHub Actions                                                            |                                      |
+| Workflow         | Job                                                                                                                     | Blocking                             |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `ci.yml`         | Quality gate: `npm ci`, `npm run check`, `npm audit --audit-level=high`                                                 | yes                                  |
+| `ci.yml`         | Lighthouse CI on the production build (`lighthouserc.json`): performance ≥ 90, accessibility ≥ 95, CLS ≤ 0.1            | yes                                  |
+| `pr-rules.yml`   | Pull request rules: Conventional Commits title with a scope, branch naming convention; re-runs when the title is edited | yes                                  |
+| `ci.yml`         | actionlint on the workflows                                                                                             | yes                                  |
+| `ci.yml`         | Playwright smoke with axe                                                                                               | no, until stories add critical flows |
+| `security.yml`   | gitleaks (full history), npm audit, CodeQL (TypeScript and Actions); also weekly                                        | yes                                  |
+| `dependabot.yml` | Weekly grouped updates for npm and GitHub Actions                                                                       |                                      |
 
 Actions are pinned by commit SHA, as in the other platform repositories.
 
