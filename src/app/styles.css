@@ -1,0 +1,75 @@
+@import 'tailwindcss';
+@import '@fontsource/schibsted-grotesk/latin-400.css';
+@import '@fontsource/schibsted-grotesk/latin-500.css';
+@import '@fontsource/schibsted-grotesk/latin-600.css';
+@import '@fontsource/schibsted-grotesk/latin-700.css';
+
+/*
+ * Design tokens (constitution principle VI, ADR 0003, docs/design-system.md).
+ * Tailwind's default palette and radii are removed so only these tokens exist as utilities;
+ * each token is also a CSS variable (--color-bone, ...) so a theme can be added later without
+ * touching features.
+ */
+@theme {
+  --color-*: initial;
+  --color-bone: #f1f3ef;
+  --color-paper: #fbfbf9;
+  --color-ink: #16221d;
+  --color-ink-soft: #4b5a53;
+  --color-line: #d5dad3;
+  --color-line-strong: #b9c1b8;
+  --color-spruce: #0e6b5c;
+  --color-spruce-hover: #09493f;
+  --color-spruce-tint: #ddeee9;
+  --color-amber-tint: #fff3cc;
+  --color-amber-text: #5c4300;
+  --color-brick: #b3261e;
+  --color-brick-text: #8c1d18;
+  --color-brick-tint: #fbe4e1;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --font-*: initial;
+  --font-sans: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
+
+  --radius-*: initial;
+  --radius-image: 6px;
+  --radius-control: 8px;
+  --radius-panel: 10px;
+
+  --spacing: 0.25rem;
+
+  --container-page: 1240px;
+  --container-prose: 65ch;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-bone);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100dvh;
+  }
+
+  /* Principle VI: a 2px spruce outline with a 2px offset, never removed. */
+  :focus-visible {
+    outline: 2px solid var(--color-spruce);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

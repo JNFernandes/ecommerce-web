@@ -1,0 +1,47 @@
+import { useEffect } from 'react';
+import { isRouteErrorResponse, Link, useRouteError } from 'react-router';
+import { ApiError } from '@/shared/api/errors';
+import { reportError } from '@/shared/lib/errorReport';
+import { logger } from '@/shared/lib/logger';
+import { buttonBase, BUTTON_VARIANTS } from '@/shared/ui/buttonStyles';
+import { ErrorState } from '@/shared/ui/ErrorState';
+import { NotFoundPage } from './pages/NotFoundPage';
+
+/**
+ * Error boundary of every route (principle IV): a failing route shows an error state inside the
+ * layout instead of a blank page, and the error is logged and reported without personal data.
+ */
+export function RouteError() {
+  const error = useRouteError();
+  const notFound = isRouteErrorResponse(error) && error.status === 404;
+  const requestId = error instanceof ApiError ? error.requestId : undefined;
+
+  useEffect(() => {
+    if (notFound) return;
+    logger.error('route failed to render', {
+      name: error instanceof Error ? error.name : 'NonError',
+    });
+    reportError('route-boundary', error, requestId);
+  }, [error, notFound, requestId]);
+
+  if (notFound) return <NotFoundPage />;
+  return (
+    <>
+      <title>Something went wrong</title>
+      <ErrorState
+        title="This page couldn't be shown"
+        description="Reload the page to try again. If it keeps happening, go back to the home page."
+        onRetry={() => {
+          window.location.reload();
+        }}
+        retryLabel="Reload page"
+        requestId={requestId}
+      />
+      <p className="mt-4">
+        <Link to="/" className={`${buttonBase} ${BUTTON_VARIANTS.neutral}`}>
+          Go to the home page
+        </Link>
+      </p>
+    </>
+  );
+}

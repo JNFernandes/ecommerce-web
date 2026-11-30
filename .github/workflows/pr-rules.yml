@@ -1,0 +1,41 @@
+# Pull request rules (constitution XIII): the title is a Conventional Commit with a scope, since
+# squash merges use it as the commit message on main, and the branch follows the naming
+# convention. Runs on `edited` too, so fixing a title re-runs the check (a manual re-run reuses
+# the old title).
+name: PR rules
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-rules-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-rules:
+    name: Pull request rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Conventional Commits title with a scope
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|chore|docs|test|refactor|perf|ci|build|style|revert)\([A-Za-z0-9._-]+\)!?: .+'
+          if ! printf '%s' "$TITLE" | grep -Eq "$pattern"; then
+            echo "::error::PR title must follow Conventional Commits with a scope, e.g. 'feat(US-04): my orders with live status'."
+            exit 1
+          fi
+      - name: Branch naming convention
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          pattern='^((feature|fix)/US-[0-9]+-[a-z0-9-]+|chore/[a-z0-9-]+|dependabot/.+)$'
+          if ! printf '%s' "$BRANCH" | grep -Eq "$pattern"; then
+            echo "::error::Branch must be feature/US-XX-short-description, fix/US-XX-short-description or chore/short-description."
+            exit 1
+          fi
