@@ -1,5 +1,26 @@
 <!--
-SYNC IMPACT REPORT
+SYNC IMPACT REPORT (1.0.1, proposed by US-01; needs maintainer approval in the PR)
+==================
+Version change:    1.0.0 → 1.0.1
+Bump rationale:    PATCH. Resolves the deferred TODO(REFRESH_FLOW) without changing any principle:
+                   the refresh flow is now decided (ADR 0001, Amendment US-01), so the marker and
+                   the "until a refresh flow is documented" wording are replaced by the rule the
+                   client follows.
+
+Modified principles:
+  - II. Security First: the reload bullet now states that the refresh token is kept in memory
+    only like the access token, and that renewal follows the Identity README (single-flight,
+    before expiry, never retried); a reload still ends the session.
+
+Added sections:   (none)
+Removed sections: (none)
+Deferred TODOs:   TODO(REFRESH_FLOW) removed (resolved); TODO(IMAGES) unchanged.
+
+Templates reviewed: no change needed (plan, spec, tasks and checklist templates).
+Runtime guidance:   ✅ docs/adr/0001 (Amendment US-01), ✅ docs/api-assumptions.md (refresh moved
+                    to Resolved); CLAUDE.md needs no change.
+
+PREVIOUS REPORT (1.0.0)
 ==================
 Version change:    (template) → 1.0.0
 Bump rationale:    Initial ratification. All placeholders of the Spec Kit template replaced with
@@ -36,8 +57,6 @@ Cross-repository follow-ups:
     (Principle III); no change required by this ratification.
 
 Deferred TODOs:
-  - TODO(REFRESH_FLOW): token refresh MUST follow the ecommerce-identity README; until a refresh
-    flow is documented there, an expired token means signing in again.
   - TODO(IMAGES): products have no documented image field; the design system's ProductPlate
     placeholder is used until Inventory documents one.
 -->
@@ -61,8 +80,6 @@ card entry (Payments has no HTTP API), offline-first behaviour and service worke
 languages (the app is English only), and user-generated content.
 
 Deferred items:
-- `TODO(REFRESH_FLOW)`: token refresh MUST follow the `ecommerce-identity` README; until a refresh
-  flow is documented there, an expired token means signing in again.
 - `TODO(IMAGES)`: products have no documented image field; the design system's `ProductPlate`
   placeholder MUST be used until Inventory documents one.
 
@@ -107,8 +124,9 @@ review.
 Session and token (ADR 0001):
 - The access token MUST be kept in memory only. It MUST NOT be written to `localStorage`,
   `sessionStorage`, script-accessible cookies, the URL or logs.
-- A page reload ends the session, unless the Identity README documents a safe refresh flow, which
-  the client then MUST follow exactly (`TODO(REFRESH_FLOW)`).
+- A page reload ends the session. The refresh token MUST be kept in memory only, under the same
+  rules as the access token, and renewal MUST follow the Identity README exactly: single-flight,
+  before the access token expires, never retried (ADR 0001, Amendment US-01).
 - All HTTP MUST go through `shared/api`, which adds `Authorization: Bearer <token>`.
 - A 401 from any call MUST clear the session exactly once, preserve the intended destination
   (validated relative paths only; open redirects are prohibited) and navigate to sign-in. No
@@ -512,4 +530,4 @@ note if existing code must change.
 Reviewers are empowered to block merges for violations. New principles take effect immediately
 upon merge.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
+**Version**: 1.0.1 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
