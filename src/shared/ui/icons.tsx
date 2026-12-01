@@ -109,3 +109,21 @@ export const LockIcon = (p: IconProps) => (
     <path d="M6.75 9V6.5a3.25 3.25 0 016.5 0V9M10 12.25v1.5" />
   </Icon>
 );
+
+export const ArrowLeftIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M15.5 10h-11M9 5.5L4.5 10 9 14.5" />
+  </Icon>
+);
+
+export const ChevronLeftIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 5l-5 5 5 5" />
+  </Icon>
+);
+
+export const ChevronRightIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M8 5l5 5-5 5" />
+  </Icon>
+);

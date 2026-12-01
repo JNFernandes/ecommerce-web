@@ -9,12 +9,14 @@ One folder per feature (`auth`, `catalog`, `cart`, `checkout`, `orders`, `notifi
 - **Forbidden:** another feature (move shared code to `src/shared`), `src/app`.
 - Each feature has exactly one TanStack Query key factory.
 
-Features so far (US-01):
+Features so far (US-01, US-02):
 
 - `auth`: sign-in and register screens, `useSignOut`, the `authKeys` factory. The screens are
   exported from `auth/pages` (loaded lazily by the router) and the hooks from `auth/index`, so
   the shell can import the hooks without pulling the screens into the initial bundle.
 - `orders`, `cart`, `notifications`: signed-in placeholder pages (empty states).
 - `admin`: the administrators-only placeholder page, in its own chunk.
+- `catalog` (US-02): the Shop (home page) and the product detail page, the `catalogKeys` factory.
+  The screens are exported from `catalog/pages` (lazy) and the key factory from `catalog/index`.
 
 The other features arrive with their user stories.

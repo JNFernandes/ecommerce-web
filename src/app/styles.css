@@ -73,3 +73,11 @@
     }
   }
 }
+
+/*
+ * Product grid (research R16): as many columns as fit with a 13.125rem (210px) minimum card width.
+ * `min(100%, …)` keeps a single column at 360px wide without horizontal scrolling.
+ */
+@utility grid-products {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.125rem), 1fr));
+}

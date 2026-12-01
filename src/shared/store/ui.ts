@@ -7,6 +7,10 @@ export interface ToastMessage {
   readonly tone: ToastTone;
   readonly title: string;
   readonly description?: string | undefined;
+  /** One button before dismiss, e.g. "Undo"; the toast dismisses after running it. */
+  readonly action?: { readonly label: string; readonly onAction: () => void } | undefined;
+  /** Pushing a toast with a group first removes the queued toasts of that group. */
+  readonly group?: string | undefined;
 }
 
 /**
@@ -22,7 +26,7 @@ interface UiState {
   /** Shown once by the sign-in screen, which clears it when it unmounts. */
   readonly signInNotice: SignInNotice | null;
   setAssistantOpen: (open: boolean) => void;
-  /** Queues a toast and returns its id. */
+  /** Queues a toast (replacing queued ones of the same `group`) and returns its id. */
   pushToast: (toast: Omit<ToastMessage, 'id'>) => number;
   dismissToast: (id: number) => void;
   setSignInNotice: (notice: SignInNotice) => void;
@@ -44,7 +48,14 @@ export const useUiStore = create<UiState>()((set) => ({
   },
   pushToast: (toast) => {
     const id = nextToastId++;
-    set((state) => ({ toasts: [...state.toasts, { ...toast, id }] }));
+    set((state) => ({
+      toasts: [
+        ...(toast.group === undefined
+          ? state.toasts
+          : state.toasts.filter((t) => t.group !== toast.group)),
+        { ...toast, id },
+      ],
+    }));
     return id;
   },
   dismissToast: (id) => {

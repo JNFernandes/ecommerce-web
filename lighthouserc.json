@@ -3,7 +3,11 @@
     "collect": {
       "startServerCommand": "npm run preview -- --port 4173 --strictPort",
       "startServerReadyPattern": "Local",
-      "url": ["http://localhost:4173/", "http://localhost:4173/sign-in"],
+      "url": [
+        "http://localhost:4173/",
+        "http://localhost:4173/sign-in",
+        "http://localhost:4173/products/SKU-001"
+      ],
       "numberOfRuns": 3,
       "settings": { "chromeFlags": "--no-sandbox --headless=new" }
     },

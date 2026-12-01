@@ -4,8 +4,16 @@ The React storefront of the polyglot e-commerce platform (Orders, Payments, Inve
 Notifications, Identity and AI services). It will offer customers a catalog, a cart and checkout,
 live order tracking, notifications and an AI assistant, and administrators an admin area.
 
-> **Status: bootstrap.** The tooling, API layer, session handling, design system and app shell are
-> in place. No product feature exists yet; features arrive with their user stories.
+> **Status: in progress.** The tooling, API layer, session handling, design system and app shell
+> are in place, with these features:
+>
+> - **US-01 App shell and sign-in:** sign-in, register, session renewal and sign-out.
+> - **US-02 Catalog:** the Shop as the public home page (search by name or SKU, "In stock only",
+>   sort by name, pages of 24, all kept in a shareable address), the public product page with a
+>   quantity stepper, and the in-memory cart foundation (Add to cart with Undo, the header count,
+>   emptied on reload and sign-out).
+>
+> The other features arrive with their user stories.
 
 The rules for this repository are in the constitution,
 [`.specify/memory/constitution.md`](.specify/memory/constitution.md). The design system is

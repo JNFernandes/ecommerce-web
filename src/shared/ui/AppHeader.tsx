@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, NavLink } from 'react-router';
 import { cn } from '@/shared/lib/cn';
 import { AvatarMenu } from './AvatarMenu';
@@ -16,10 +17,15 @@ export interface HeaderAccount {
   readonly onSignOut: () => void;
   readonly notificationsHref: string;
   readonly unreadNotifications: number;
-  readonly cartHref: string;
-  readonly cartCount: number;
   readonly assistantOpen: boolean;
   readonly onAssistantClick: () => void;
+}
+
+/** The header's cart link: shown signed in and signed out. */
+export interface HeaderCart {
+  readonly href: string;
+  /** Units in the cart. */
+  readonly count: number;
 }
 
 export interface AppHeaderProps {
@@ -29,6 +35,8 @@ export interface AppHeaderProps {
   /** Accessible name of the navigation landmark; unique when several headers are shown. */
   readonly navLabel?: string;
   readonly signInHref: string;
+  /** The cart link and its unit count, shown to everyone. */
+  readonly cart: HeaderCart;
   /** The signed-in account, or `null` when signed out: only wordmark, nav and "Sign in". */
   readonly account: HeaderAccount | null;
 }
@@ -52,13 +60,51 @@ function countLabel(noun: string, count: number, suffix: string): string {
   return count > 0 ? `${noun}, ${count} ${suffix}` : noun;
 }
 
+function cartLabel(count: number): string {
+  return countLabel('Cart', count, count === 1 ? 'item' : 'items');
+}
+
 /**
- * The app header: wordmark and primary navigation (the current page carries `aria-current`).
- * Signed in, it adds notifications with an unread badge, the assistant toggle, the cart count and
- * the avatar menu; signed out, only a "Sign in" link. Counts are part of each control's accessible
- * name, so the badge is never the only signal.
+ * A visually hidden polite status that stays silent on the first render and then announces the
+ * cart count each time it changes ("Cart, 3 items", or "Cart is empty" at 0).
  */
-export function AppHeader({ brand, nav, navLabel = 'Main', signInHref, account }: AppHeaderProps) {
+function CartAnnouncement({ count }: { readonly count: number }) {
+  const [announced, setAnnounced] = useState({ count, message: '' });
+  if (announced.count !== count) {
+    // Adjusting state while rendering: React re-renders at once, before anything is committed.
+    setAnnounced({ count, message: count > 0 ? cartLabel(count) : 'Cart is empty' });
+  }
+  return (
+    <span role="status" className="sr-only">
+      {announced.message}
+    </span>
+  );
+}
+
+function CartLink({ cart }: { readonly cart: HeaderCart }) {
+  return (
+    <Link to={cart.href} className={iconButton} aria-label={cartLabel(cart.count)}>
+      <CartIcon />
+      <CountBadge count={cart.count} />
+    </Link>
+  );
+}
+
+/**
+ * The app header: wordmark, primary navigation (the current page carries `aria-current`) and the
+ * cart link with its count, for everyone. Signed in, it adds notifications with an unread badge,
+ * the assistant toggle and the avatar menu; signed out, a "Sign in" link. Counts are part of each
+ * control's accessible name, so the badge is never the only signal, and cart count changes are
+ * announced politely.
+ */
+export function AppHeader({
+  brand,
+  nav,
+  navLabel = 'Main',
+  signInHref,
+  cart,
+  account,
+}: AppHeaderProps) {
   return (
     <header className="border-b border-line bg-paper">
       <div className="mx-auto flex max-w-page flex-wrap items-center gap-x-6 gap-y-2 px-6 py-2">
@@ -105,18 +151,7 @@ export function AppHeader({ brand, nav, navLabel = 'Main', signInHref, account }
               >
                 <ChatIcon />
               </button>
-              <Link
-                to={account.cartHref}
-                className={iconButton}
-                aria-label={countLabel(
-                  'Cart',
-                  account.cartCount,
-                  account.cartCount === 1 ? 'item' : 'items',
-                )}
-              >
-                <CartIcon />
-                <CountBadge count={account.cartCount} />
-              </Link>
+              <CartLink cart={cart} />
               <div className="ml-1">
                 <AvatarMenu
                   initials={account.initials}
@@ -126,14 +161,18 @@ export function AppHeader({ brand, nav, navLabel = 'Main', signInHref, account }
               </div>
             </>
           ) : (
-            <Link
-              to={signInHref}
-              className="inline-flex min-h-11 items-center rounded-control px-3 text-sm font-semibold text-spruce hover:bg-spruce-tint"
-            >
-              Sign in
-            </Link>
+            <>
+              <CartLink cart={cart} />
+              <Link
+                to={signInHref}
+                className="inline-flex min-h-11 items-center rounded-control px-3 text-sm font-semibold text-spruce hover:bg-spruce-tint"
+              >
+                Sign in
+              </Link>
+            </>
           )}
         </div>
+        <CartAnnouncement count={cart.count} />
       </div>
     </header>
   );

@@ -3,6 +3,7 @@ import { createBrowserRouter } from 'react-router';
 // The DOM provider honours `flushSync`, which the session navigator below relies on.
 import { RouterProvider } from 'react-router/dom';
 import { setSessionNavigator } from '@/shared/api/unauthorized';
+import { clearCart } from '@/shared/store/cart';
 import { onSessionEnd } from '@/shared/store/session';
 import { createQueryClient } from './queryClient';
 import { buildRoutes, styleguideLoader } from './routes';
@@ -21,10 +22,11 @@ const queryClient = createQueryClient();
 setSessionNavigator((to) => router.navigate(to, { flushSync: true }));
 
 // Whatever ended the session (sign-out, 401, expiry), nothing loaded for it is shown again
-// (research R6).
+// (research R6), and the cart is emptied (specs/002-catalog/data-model.md).
 onSessionEnd(() => {
   void queryClient.cancelQueries();
   queryClient.clear();
+  clearCart();
 });
 
 /** Root component: providers and the router. */

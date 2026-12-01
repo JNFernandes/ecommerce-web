@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { mockInventory } from './support/inventory';
 
 /**
  * US-01 against the production build. Identity is mocked with `page.route` and obviously fake
@@ -74,6 +75,11 @@ async function mockIdentity(page: Page, { profile = CUSTOMER, refreshStatus }: I
   return { logouts };
 }
 
+// The Shop is the home page: every flow that lands on `/` reads the catalog.
+test.beforeEach(async ({ page }) => {
+  await mockInventory(page);
+});
+
 async function expectNoSeriousA11yViolations(page: Page) {
   const results = await new AxeBuilder({ page }).analyze();
   const blocking = results.violations.filter(
@@ -109,7 +115,7 @@ test('should_ignore_an_absolute_return_path', async ({ page }) => {
   await page.goto('/sign-in?returnTo=https://evil.example');
   await signInWithForm(page);
   await expect(page).toHaveURL('/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Welcome' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Shop' })).toBeVisible();
 });
 
 test('should_show_an_administrator_the_admin_area', async ({ page }) => {
@@ -191,7 +197,7 @@ test('should_show_the_session_ended_notice_once_when_renewal_is_refused', async 
   await expect(page).toHaveURL('/sign-in?returnTo=%2Forders%3Fpage%3D2');
   await expect(page.getByText(SESSION_ENDED)).toHaveCount(1);
 
-  await page.getByRole('link', { name: 'Home' }).click();
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Shop' }).click();
   await expect(page).toHaveURL('/');
   await page.getByRole('link', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
