@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoA11yViolations } from '@/shared/test/axe';
@@ -173,6 +173,113 @@ describe('Toast', () => {
     });
     expect(onDismiss).toHaveBeenCalledWith(7);
   });
+
+  it('should_keep_the_default_duration_without_an_action', () => {
+    vi.useFakeTimers();
+    const onDismiss = vi.fn();
+    render(
+      <ol>
+        <Toast toast={{ id: 8, tone: 'neutral', title: 'Saved' }} onDismiss={onDismiss} />
+      </ol>,
+    );
+    act(() => {
+      vi.advanceTimersByTime(5_999);
+    });
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(onDismiss).toHaveBeenCalledWith(8);
+  });
+
+  describe('with an action', () => {
+    const undoToast = (onAction: () => void) => ({
+      id: 9,
+      tone: 'success' as const,
+      title: 'Added to cart',
+      description: '1 × Wireless Mouse',
+      action: { label: 'Undo', onAction },
+    });
+
+    it('should_run_the_action_and_dismiss_when_pressed', async () => {
+      const onAction = vi.fn();
+      const onDismiss = vi.fn();
+      const { container } = render(
+        <ToastRegion toasts={[undoToast(onAction)]} onDismiss={onDismiss} />,
+      );
+      const undo = screen.getByRole('button', { name: 'Undo: Added to cart' });
+      expect(undo).toHaveTextContent('Undo');
+      await expectNoA11yViolations(container);
+      await userEvent.click(undo);
+      expect(onAction).toHaveBeenCalledTimes(1);
+      expect(onDismiss).toHaveBeenCalledWith(9);
+    });
+
+    it('should_stay_for_8_seconds', () => {
+      vi.useFakeTimers();
+      const onDismiss = vi.fn();
+      render(<ToastRegion toasts={[undoToast(vi.fn())]} onDismiss={onDismiss} />);
+      act(() => {
+        vi.advanceTimersByTime(7_999);
+      });
+      expect(onDismiss).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(onDismiss).toHaveBeenCalledWith(9);
+    });
+
+    it('should_pause_while_hovered', () => {
+      vi.useFakeTimers();
+      const onDismiss = vi.fn();
+      render(<ToastRegion toasts={[undoToast(vi.fn())]} onDismiss={onDismiss} />);
+      act(() => {
+        vi.advanceTimersByTime(3_000);
+      });
+      fireEvent.mouseEnter(screen.getByRole('listitem'));
+      act(() => {
+        vi.advanceTimersByTime(20_000);
+      });
+      expect(onDismiss).not.toHaveBeenCalled();
+      fireEvent.mouseLeave(screen.getByRole('listitem'));
+      act(() => {
+        vi.advanceTimersByTime(4_999);
+      });
+      expect(onDismiss).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(onDismiss).toHaveBeenCalledWith(9);
+    });
+
+    it('should_pause_while_focus_is_inside', () => {
+      vi.useFakeTimers();
+      const onDismiss = vi.fn();
+      render(
+        <>
+          <ToastRegion toasts={[undoToast(vi.fn())]} onDismiss={onDismiss} />
+          <button type="button">Elsewhere</button>
+        </>,
+      );
+      act(() => {
+        screen.getByRole('button', { name: 'Undo: Added to cart' }).focus();
+      });
+      act(() => {
+        screen.getByRole('button', { name: 'Dismiss: Added to cart' }).focus();
+      });
+      act(() => {
+        vi.advanceTimersByTime(20_000);
+      });
+      expect(onDismiss).not.toHaveBeenCalled();
+      act(() => {
+        screen.getByRole('button', { name: 'Elsewhere' }).focus();
+      });
+      act(() => {
+        vi.advanceTimersByTime(8_000);
+      });
+      expect(onDismiss).toHaveBeenCalledWith(9);
+    });
+  });
 });
 
 describe('ProductPlate', () => {
@@ -187,5 +294,15 @@ describe('ProductPlate', () => {
   it('should_fall_back_to_a_dash_for_an_empty_name', () => {
     const { container } = render(<ProductPlate name="   " />);
     expect(container.firstElementChild).toHaveTextContent('—');
+  });
+
+  it('should_dim_the_plate_when_dimmed', async () => {
+    const { container, rerender } = render(<ProductPlate name="Webcam HD" />);
+    expect(container.firstElementChild).toHaveClass('bg-spruce-tint', 'text-spruce');
+    rerender(<ProductPlate name="Webcam HD" dimmed />);
+    // A colour swap, not opacity, so the initials keep AA contrast.
+    expect(container.firstElementChild).toHaveClass('bg-bone', 'text-ink-soft');
+    expect(container.firstElementChild?.className).not.toMatch(/\bopacity-/);
+    await expectNoA11yViolations(container);
   });
 });

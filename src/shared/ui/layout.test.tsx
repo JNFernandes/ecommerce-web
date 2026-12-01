@@ -1,5 +1,6 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { expectNoA11yViolations } from '@/shared/test/axe';
 import { renderWithRouter } from '@/shared/test/render';
@@ -15,8 +16,6 @@ function account(overrides: Partial<Account> = {}): Account {
     onSignOut: vi.fn(),
     notificationsHref: '/notifications',
     unreadNotifications: 3,
-    cartHref: '/cart',
-    cartCount: 1,
     assistantOpen: false,
     onAssistantClick: vi.fn(),
     ...overrides,
@@ -27,10 +26,11 @@ function header(overrides: Partial<AppHeaderProps> = {}) {
   const props: AppHeaderProps = {
     brand: 'Shop',
     nav: [
-      { to: '/', label: 'Home' },
+      { to: '/', label: 'Shop' },
       { to: '/orders', label: 'Orders' },
     ],
     signInHref: '/sign-in',
+    cart: { href: '/cart', count: 1 },
     account: account(),
     ...overrides,
   };
@@ -42,7 +42,8 @@ describe('AppHeader', () => {
     const { ui } = header();
     const { container } = renderWithRouter(ui, '/orders');
     expect(screen.getByRole('link', { name: 'Orders' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: 'Shop' })).not.toHaveAttribute('aria-current');
     expect(screen.getByRole('link', { name: 'Notifications, 3 unread' })).toHaveAttribute(
       'href',
       '/notifications',
@@ -57,12 +58,17 @@ describe('AppHeader', () => {
     });
     expect(avatar).toHaveTextContent('AL');
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Shop' })).toHaveAttribute('href', '/');
+    for (const link of screen.getAllByRole('link', { name: 'Shop' })) {
+      expect(link).toHaveAttribute('href', '/');
+    }
     await expectNoA11yViolations(container);
   });
 
   it('should_name_zero_counts_without_a_number', () => {
-    const { ui } = header({ account: account({ unreadNotifications: 0, cartCount: 0 }) });
+    const { ui } = header({
+      account: account({ unreadNotifications: 0 }),
+      cart: { href: '/cart', count: 0 },
+    });
     renderWithRouter(ui);
     expect(screen.getByRole('link', { name: 'Notifications' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Cart' })).toBeInTheDocument();
@@ -90,24 +96,103 @@ describe('AppHeader', () => {
     expect(signedIn.onSignOut).toHaveBeenCalledTimes(1);
   });
 
-  it('should_show_only_the_wordmark_nav_and_sign_in_when_signed_out', async () => {
-    const { ui } = header({ account: null, nav: [{ to: '/', label: 'Home' }] });
+  it('should_show_only_the_wordmark_nav_cart_and_sign_in_when_signed_out', async () => {
+    const { ui } = header({ account: null, nav: [{ to: '/', label: 'Shop' }] });
     const { container } = renderWithRouter(ui);
-    expect(screen.getByRole('link', { name: 'Shop' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: 'Shop' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
     expect(screen.queryByRole('link', { name: /Notifications/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Cart/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Cart, 1 item' })).toHaveAttribute('href', '/cart');
     expect(screen.queryByRole('button', { name: /Account menu/ })).not.toBeInTheDocument();
     await expectNoA11yViolations(container);
   });
 
   it('should_cap_large_counts_and_pluralise', () => {
-    const { ui } = header({ account: account({ unreadNotifications: 150, cartCount: 2 }) });
+    const { ui } = header({
+      account: account({ unreadNotifications: 150 }),
+      cart: { href: '/cart', count: 2 },
+    });
     renderWithRouter(ui);
     expect(screen.getByText('99+')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Cart, 2 items' })).toBeInTheDocument();
+  });
+});
+
+describe('AppHeader cart', () => {
+  function CartHeader({ count, signedIn }: { count: number; signedIn: boolean }) {
+    return header({ cart: { href: '/cart', count }, account: signedIn ? account() : null }).ui;
+  }
+
+  it.each([
+    [0, 'Cart'],
+    [1, 'Cart, 1 item'],
+    [3, 'Cart, 3 items'],
+  ])('should_name_the_cart_link_for_%s_units_signed_in_and_out', (count, name) => {
+    const signedOut = renderWithRouter(<CartHeader count={count} signedIn={false} />);
+    expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/cart');
+    signedOut.unmount();
+    renderWithRouter(<CartHeader count={count} signedIn />);
+    expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/cart');
+  });
+
+  it('should_place_the_cart_before_sign_in_and_before_the_avatar_menu', () => {
+    const signedOut = renderWithRouter(<CartHeader count={1} signedIn={false} />);
+    const cart = screen.getByRole('link', { name: 'Cart, 1 item' });
+    const signIn = screen.getByRole('link', { name: 'Sign in' });
+    expect(cart.compareDocumentPosition(signIn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    signedOut.unmount();
+    renderWithRouter(<CartHeader count={1} signedIn />);
+    const avatar = screen.getByRole('button', { name: /Account menu/ });
+    expect(
+      screen.getByRole('link', { name: 'Cart, 1 item' }).compareDocumentPosition(avatar) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('should_stay_silent_on_first_render_and_announce_count_changes', async () => {
+    const view = renderWithRouter(<CartHeader count={2} signedIn={false} />);
+    const banner = screen.getByRole('banner');
+    const status = within(banner).getByRole('status');
+    expect(status).toHaveTextContent('');
+    expect(status).toHaveClass('sr-only');
+    await expectNoA11yViolations(view.container);
+
+    view.unmount();
+    // A component that changes the count while staying mounted.
+    function Counter() {
+      const [count, setCount] = useState(2);
+      return (
+        <>
+          <CartHeader count={count} signedIn />
+          <button
+            type="button"
+            onClick={() => {
+              setCount(3);
+            }}
+          >
+            Three
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCount(0);
+            }}
+          >
+            None
+          </button>
+        </>
+      );
+    }
+    const counter = renderWithRouter(<Counter />);
+    const live = within(screen.getByRole('banner')).getByRole('status');
+    expect(live).toHaveTextContent('');
+    await userEvent.click(screen.getByRole('button', { name: 'Three' }));
+    expect(live).toHaveTextContent('Cart, 3 items');
+    await userEvent.click(screen.getByRole('button', { name: 'None' }));
+    expect(live).toHaveTextContent('Cart is empty');
+    await expectNoA11yViolations(counter.container);
   });
 });
 

@@ -29,7 +29,13 @@ export function buildRoutes({ loadStyleguide }: RouteOptions = {}): RouteObject[
     {
       index: true,
       ErrorBoundary: RouteError,
-      lazy: async () => ({ Component: (await import('./pages/HomePage')).HomePage }),
+      lazy: async () => ({ Component: (await import('@/features/catalog/pages')).ShopPage }),
+    },
+    {
+      // Public and deep-linkable: anyone can open a product (specs/002-catalog).
+      path: 'products/:productId',
+      ErrorBoundary: RouteError,
+      lazy: async () => ({ Component: (await import('@/features/catalog/pages')).ProductPage }),
     },
     {
       element: <GuestOnly resolveReturnPath={resolve} />,

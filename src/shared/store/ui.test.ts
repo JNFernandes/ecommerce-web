@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useUiStore } from './ui';
 
 afterEach(() => {
@@ -24,6 +24,25 @@ describe('ui store', () => {
     useUiStore.getState().pushToast({ tone: 'neutral', title: 'Saved' });
     useUiStore.getState().dismissToast(9999);
     expect(useUiStore.getState().toasts).toHaveLength(1);
+  });
+
+  it('should_keep_the_toast_action', () => {
+    const onAction = vi.fn();
+    useUiStore
+      .getState()
+      .pushToast({ tone: 'success', title: 'Added to cart', action: { label: 'Undo', onAction } });
+    expect(useUiStore.getState().toasts[0]?.action).toEqual({ label: 'Undo', onAction });
+  });
+
+  it('should_replace_queued_toasts_of_the_same_group_and_keep_others', () => {
+    const { pushToast } = useUiStore.getState();
+    pushToast({ tone: 'neutral', title: 'Saved' });
+    pushToast({ tone: 'success', title: 'Added to cart', group: 'cart-add' });
+    pushToast({ tone: 'danger', title: 'Could not save', group: 'other' });
+    const latest = pushToast({ tone: 'success', title: 'Added again', group: 'cart-add' });
+    const { toasts } = useUiStore.getState();
+    expect(toasts.map((t) => t.title)).toEqual(['Saved', 'Could not save', 'Added again']);
+    expect(toasts[2]?.id).toBe(latest);
   });
 });
 

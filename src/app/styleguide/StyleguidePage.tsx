@@ -10,12 +10,14 @@ import { EmptyState } from '@/shared/ui/EmptyState';
 import { ErrorState } from '@/shared/ui/ErrorState';
 import { NoAccessState } from '@/shared/ui/NoAccessState';
 import { OrderRail } from '@/shared/ui/OrderRail';
+import { Pagination } from '@/shared/ui/Pagination';
 import { ProductPlate } from '@/shared/ui/ProductPlate';
 import { QuantityStepper } from '@/shared/ui/QuantityStepper';
 import { SearchField } from '@/shared/ui/SearchField';
 import { Select } from '@/shared/ui/Select';
 import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { StatusBadge } from '@/shared/ui/StatusBadge';
+import { StockBadge } from '@/shared/ui/StockBadge';
 import { TextField } from '@/shared/ui/TextField';
 import { Toast } from '@/shared/ui/Toast';
 
@@ -39,6 +41,7 @@ const TOKENS = [
 const FAR_FUTURE = '2099-01-01T10:12:00Z';
 const PAST = '2020-01-01T10:12:00Z';
 const noop = () => undefined;
+const styleguidePage = (page: number) => `/styleguide?page=${String(page)}`;
 
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
   return (
@@ -155,6 +158,36 @@ export function StyleguidePage() {
         </Row>
       </Section>
 
+      <Section title="Stock badge">
+        <Row>
+          <StockBadge state={{ kind: 'inStock' }} />
+          <StockBadge state={{ kind: 'low', count: 3 }} />
+          <StockBadge state={{ kind: 'soldOut' }} />
+          <StockBadge state={{ kind: 'unknown' }} />
+        </Row>
+      </Section>
+
+      <Section title="Pagination">
+        <p className="text-ink-soft">
+          One page renders nothing. Below: 3 pages on the first, 12 pages in the middle and on the
+          last.
+        </p>
+        <Pagination page={1} pageCount={1} hrefFor={styleguidePage} label="Example, one page" />
+        <Pagination page={1} pageCount={3} hrefFor={styleguidePage} label="Example, 3 pages" />
+        <Pagination
+          page={6}
+          pageCount={12}
+          hrefFor={styleguidePage}
+          label="Example, 12 pages, middle"
+        />
+        <Pagination
+          page={12}
+          pageCount={12}
+          hrefFor={styleguidePage}
+          label="Example, 12 pages, last"
+        />
+      </Section>
+
       <Section title="Loading, empty and error states">
         <LoadingRegion label="Loading your orders" delayMs={0}>
           <Skeleton className="h-6 w-48" />
@@ -200,6 +233,17 @@ export function StyleguidePage() {
           />
           <Toast
             toast={{ id: 3, tone: 'neutral', title: 'Cart updated' }}
+            onDismiss={noop}
+            durationMs={Number.MAX_SAFE_INTEGER}
+          />
+          <Toast
+            toast={{
+              id: 4,
+              tone: 'success',
+              title: 'Added to cart',
+              description: '1 × Wireless Mouse',
+              action: { label: 'Undo', onAction: noop },
+            }}
             onDismiss={noop}
             durationMs={Number.MAX_SAFE_INTEGER}
           />
@@ -289,9 +333,25 @@ export function StyleguidePage() {
             <ProductPlate name="Wireless Mouse" />
           </div>
           <div className="w-32">
-            <ProductPlate name="Webcam HD" />
+            <ProductPlate name="Webcam HD" dimmed />
           </div>
         </Row>
+        <p className="text-ink-soft">Dimmed (sold out): the neutral pair, not lowered opacity.</p>
+      </Section>
+
+      <Section title="Product grid">
+        <p className="text-ink-soft">
+          The grid-products layout: as many columns of at least 13.125rem as fit, one column at
+          360px.
+        </p>
+        <ul className="grid grid-products gap-4">
+          {['Wireless Mouse', 'Mechanical Keyboard', 'USB-C Hub', '27-inch Monitor'].map((name) => (
+            <li key={name} className="rounded-panel border border-line bg-paper p-4">
+              <ProductPlate name={name} />
+              <p className="mt-3 font-semibold text-ink">{name}</p>
+            </li>
+          ))}
+        </ul>
       </Section>
 
       <Section title="Order rail">
@@ -403,8 +463,9 @@ export function StyleguidePage() {
           <AppHeader
             brand="Shop"
             navLabel="Example, signed in"
+            cart={{ href: '/cart', count: 1 }}
             nav={[
-              { to: '/', label: 'Home' },
+              { to: '/', label: 'Shop' },
               { to: '/styleguide', label: 'Styleguide' },
             ]}
             signInHref="/sign-in"
@@ -414,8 +475,6 @@ export function StyleguidePage() {
               onSignOut: noop,
               notificationsHref: '/notifications',
               unreadNotifications: 3,
-              cartHref: '/cart',
-              cartCount: 2,
               assistantOpen: false,
               onAssistantClick: noop,
             }}
@@ -423,8 +482,9 @@ export function StyleguidePage() {
           <AppHeader
             brand="Shop"
             navLabel="Example, administrator"
+            cart={{ href: '/cart', count: 3 }}
             nav={[
-              { to: '/', label: 'Home' },
+              { to: '/', label: 'Shop' },
               { to: '/orders', label: 'Orders' },
               { to: '/admin', label: 'Admin' },
             ]}
@@ -435,16 +495,31 @@ export function StyleguidePage() {
               onSignOut: noop,
               notificationsHref: '/notifications',
               unreadNotifications: 0,
-              cartHref: '/cart',
-              cartCount: 0,
               assistantOpen: false,
               onAssistantClick: noop,
             }}
           />
           <AppHeader
             brand="Shop"
-            navLabel="Example, signed out"
-            nav={[{ to: '/', label: 'Home' }]}
+            navLabel="Example, signed out, empty cart"
+            cart={{ href: '/cart', count: 0 }}
+            nav={[{ to: '/', label: 'Shop' }]}
+            signInHref="/sign-in"
+            account={null}
+          />
+          <AppHeader
+            brand="Shop"
+            navLabel="Example, signed out, 1 item"
+            cart={{ href: '/cart', count: 1 }}
+            nav={[{ to: '/', label: 'Shop' }]}
+            signInHref="/sign-in"
+            account={null}
+          />
+          <AppHeader
+            brand="Shop"
+            navLabel="Example, signed out, 3 items"
+            cart={{ href: '/cart', count: 3 }}
+            nav={[{ to: '/', label: 'Shop' }]}
             signInHref="/sign-in"
             account={null}
           />

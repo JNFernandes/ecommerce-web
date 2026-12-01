@@ -2,13 +2,14 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/api/errors';
 import { setSessionNavigator } from '@/shared/api/unauthorized';
 import { setErrorReporter } from '@/shared/lib/errorReport';
 import { useUiStore } from '@/shared/store/ui';
 import { expectNoA11yViolations } from '@/shared/test/axe';
 import { identityHandlers } from '@/shared/test/handlers/identity';
+import { inventoryHandlers } from '@/shared/test/handlers/inventory';
 import { server } from '@/shared/test/server';
 import { resetSession, startTestSession, testAdminProfile } from '@/shared/test/session';
 import { createQueryClient } from './queryClient';
@@ -39,6 +40,10 @@ async function signInThroughTheForm() {
   await user.click(screen.getByRole('button', { name: 'Sign in' }));
 }
 
+beforeEach(() => {
+  server.use(...inventoryHandlers);
+});
+
 afterEach(() => {
   resetSession();
   setErrorReporter(undefined);
@@ -46,12 +51,26 @@ afterEach(() => {
 });
 
 describe('app routes', () => {
-  it('should_render_the_home_page_inside_the_shell_without_a_backend', async () => {
+  it('should_render_the_shop_inside_the_shell', async () => {
     const { container } = renderAt('/');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Shop' })).toBeInTheDocument();
     expect(screen.getByRole('banner')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+    expect(
+      within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Shop' }),
+    ).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByText('5 products')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+    await expectNoA11yViolations(container);
+  });
+
+  it('should_open_a_product_deep_link_without_signing_in', async () => {
+    const { container, router } = renderAt('/products/SKU-004');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '27-inch Monitor' }),
+    ).toBeInTheDocument();
+    expect(locationOf(router)).toBe('/products/SKU-004');
+    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to shop' })).toHaveAttribute('href', '/');
     await expectNoA11yViolations(container);
   });
 
@@ -109,10 +128,13 @@ describe('app routes', () => {
       'Button',
       'Form fields',
       'Status badge',
+      'Stock badge',
+      'Pagination',
       'Loading, empty and error states',
       'Toast',
       'Dialog',
       'Product plate',
+      'Product grid',
       'Order rail',
       'Approval card',
       'App header',
@@ -151,7 +173,7 @@ describe('route protection', () => {
     server.use(...identityHandlers);
     const { router } = renderAt(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
     await signInThroughTheForm();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Shop' })).toBeInTheDocument();
     expect(locationOf(router)).toBe('/');
   });
 

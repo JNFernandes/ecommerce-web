@@ -1,9 +1,23 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { lazy, Suspense, type ComponentType } from 'react';
-import { createMemoryRouter, Link, Outlet, RouterProvider } from 'react-router';
+import { createMemoryRouter, Link, Outlet, RouterProvider, useNavigate } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { useRouteFocus } from './useRouteFocus';
+
+function SearchBox() {
+  const navigate = useNavigate();
+  return (
+    <label>
+      Search
+      <input
+        onChange={(event) => {
+          void navigate(`/?q=${encodeURIComponent(event.target.value)}`);
+        }}
+      />
+    </label>
+  );
+}
 
 function Layout() {
   useRouteFocus();
@@ -39,7 +53,15 @@ function renderApp() {
         path: '/',
         element: <Layout />,
         children: [
-          { index: true, element: <h1 tabIndex={-1}>Home page</h1> },
+          {
+            index: true,
+            element: (
+              <>
+                <h1 tabIndex={-1}>Home page</h1>
+                <SearchBox />
+              </>
+            ),
+          },
           { path: 'other', element: <h1 tabIndex={-1}>Other page</h1> },
           {
             path: 'late',
@@ -81,5 +103,17 @@ describe('useRouteFocus', () => {
     releaseLate();
     const heading = await screen.findByRole('heading', { name: 'Late page' });
     await expect.poll(() => heading === document.activeElement).toBe(true);
+  });
+
+  it('should_not_move_focus_when_only_the_search_params_change', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getByRole('link', { name: 'Other' }));
+    await user.click(screen.getByRole('link', { name: 'Home' }));
+    expect(await screen.findByRole('heading', { name: 'Home page' })).toHaveFocus();
+    const input = screen.getByRole('textbox', { name: 'Search' });
+    await user.click(input);
+    await user.type(input, 'x');
+    expect(input).toHaveFocus();
   });
 });
