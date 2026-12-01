@@ -6,6 +6,23 @@ import { renderWithRouter } from '@/shared/test/render';
 import { AppHeader, type AppHeaderProps } from './AppHeader';
 import { PageShell } from './PageShell';
 
+type Account = NonNullable<AppHeaderProps['account']>;
+
+function account(overrides: Partial<Account> = {}): Account {
+  return {
+    name: 'Ada Lovelace',
+    initials: 'AL',
+    onSignOut: vi.fn(),
+    notificationsHref: '/notifications',
+    unreadNotifications: 3,
+    cartHref: '/cart',
+    cartCount: 1,
+    assistantOpen: false,
+    onAssistantClick: vi.fn(),
+    ...overrides,
+  };
+}
+
 function header(overrides: Partial<AppHeaderProps> = {}) {
   const props: AppHeaderProps = {
     brand: 'Shop',
@@ -13,51 +30,81 @@ function header(overrides: Partial<AppHeaderProps> = {}) {
       { to: '/', label: 'Home' },
       { to: '/orders', label: 'Orders' },
     ],
-    notificationsHref: '/notifications',
-    unreadNotifications: 3,
-    cartHref: '/cart',
-    cartCount: 1,
-    assistantOpen: false,
-    onAssistantClick: vi.fn(),
-    user: { label: 'Your account', initials: 'AB', href: '/account' },
     signInHref: '/sign-in',
+    account: account(),
     ...overrides,
   };
   return { props, ui: <AppHeader {...props} /> };
 }
 
 describe('AppHeader', () => {
-  it('should_mark_the_current_page_and_name_counts_in_words', async () => {
+  it('should_show_the_signed_in_controls_and_mark_the_current_page', async () => {
     const { ui } = header();
     const { container } = renderWithRouter(ui, '/orders');
     expect(screen.getByRole('link', { name: 'Orders' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
-    expect(screen.getByRole('link', { name: 'Notifications, 3 unread' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Cart, 1 item' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'AB, Your account' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Notifications, 3 unread' })).toHaveAttribute(
+      'href',
+      '/notifications',
+    );
+    expect(screen.getByRole('button', { name: 'Assistant' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(screen.getByRole('link', { name: 'Cart, 1 item' })).toHaveAttribute('href', '/cart');
+    const avatar = screen.getByRole('button', {
+      name: 'Account menu for Ada Lovelace, initials AL',
+    });
+    expect(avatar).toHaveTextContent('AL');
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Shop' })).toHaveAttribute('href', '/');
     await expectNoA11yViolations(container);
   });
 
-  it('should_toggle_the_assistant', async () => {
-    const { ui, props } = header({ assistantOpen: true });
+  it('should_name_zero_counts_without_a_number', () => {
+    const { ui } = header({ account: account({ unreadNotifications: 0, cartCount: 0 }) });
     renderWithRouter(ui);
-    const button = screen.getByRole('button', { name: 'Assistant' });
-    expect(button).toHaveAttribute('aria-expanded', 'true');
-    await userEvent.click(button);
-    expect(props.onAssistantClick).toHaveBeenCalledTimes(1);
-  });
-
-  it('should_offer_sign_in_and_hide_zero_badges_when_signed_out', () => {
-    const { ui } = header({ user: null, unreadNotifications: 0, cartCount: 0 });
-    renderWithRouter(ui);
-    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
     expect(screen.getByRole('link', { name: 'Notifications' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Cart' })).toBeInTheDocument();
   });
 
+  it('should_toggle_the_assistant', async () => {
+    const signedIn = account({ assistantOpen: true });
+    const { ui } = header({ account: signedIn });
+    renderWithRouter(ui);
+    const button = screen.getByRole('button', { name: 'Assistant' });
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(button);
+    expect(signedIn.onAssistantClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('should_sign_out_from_the_avatar_menu', async () => {
+    const signedIn = account();
+    const { ui } = header({ account: signedIn });
+    const { container } = renderWithRouter(ui);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Account menu for Ada Lovelace, initials AL' }),
+    );
+    await expectNoA11yViolations(container);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
+    expect(signedIn.onSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('should_show_only_the_wordmark_nav_and_sign_in_when_signed_out', async () => {
+    const { ui } = header({ account: null, nav: [{ to: '/', label: 'Home' }] });
+    const { container } = renderWithRouter(ui);
+    expect(screen.getByRole('link', { name: 'Shop' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
+    expect(screen.queryByRole('link', { name: /Notifications/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Cart/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Account menu/ })).not.toBeInTheDocument();
+    await expectNoA11yViolations(container);
+  });
+
   it('should_cap_large_counts_and_pluralise', () => {
-    const { ui } = header({ unreadNotifications: 150, cartCount: 2 });
+    const { ui } = header({ account: account({ unreadNotifications: 150, cartCount: 2 }) });
     renderWithRouter(ui);
     expect(screen.getByText('99+')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Cart, 2 items' })).toBeInTheDocument();

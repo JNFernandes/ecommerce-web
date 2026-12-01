@@ -1,17 +1,27 @@
+import { logger } from '@/shared/lib/logger';
 import { safeReturnPath } from '@/shared/lib/returnPath';
-import { clearSession } from '@/shared/store/session';
+import { beginEnd, finishEnd } from '@/shared/store/session';
+import { useUiStore } from '@/shared/store/ui';
 
 /** Route of the sign-in screen (owned by the `auth` feature). */
 export const SIGN_IN_PATH = '/sign-in';
 
-export type SignInNavigator = (signInUrl: string) => void;
+/** Route of the register screen (owned by the `auth` feature). */
+export const REGISTER_PATH = '/register';
 
-let navigate: SignInNavigator = (url) => {
-  window.location.assign(url);
+/** Why a session ends: the person signed out, a request was refused, or the credentials expired. */
+export type EndReason = 'signedOut' | 'unauthorized' | 'expired';
+
+/** Navigates to `to` and resolves once the navigation has finished. */
+export type SessionNavigator = (to: string) => Promise<void>;
+
+let navigate: SessionNavigator = (to) => {
+  window.location.assign(to);
+  return Promise.resolve();
 };
 
 /** The app installs router navigation here; the default is a full page load. */
-export function setSignInNavigator(next: SignInNavigator): void {
+export function setSessionNavigator(next: SessionNavigator): void {
   navigate = next;
 }
 
@@ -22,12 +32,46 @@ export function signInUrl(returnTo: string): string {
 }
 
 /**
- * The single 401 handler (principle II). Clears the session and navigates to sign-in, keeping
- * the current location. Acts only when a session was active, so concurrent 401s act once and a
- * 401 for wrong credentials on the sign-in form is left to that form.
+ * The only place a session ends (principle II, research R4). Acts only while a session is active,
+ * so concurrent callers act exactly once. In two phases (research R3): the credentials are dropped
+ * and in-flight session requests aborted at once; then, after navigating (home for `signedOut`,
+ * sign-in with the current location otherwise), the view is cleared and the session-end
+ * listeners run. Never rejects.
+ *
+ * `revoke` (sign-out only) receives the refresh token captured as the credentials are dropped,
+ * before navigating; it is not called when no session was active.
+ */
+export async function endSession(
+  reason: EndReason,
+  revoke?: (refreshToken: string) => void,
+): Promise<void> {
+  const { pathname, search, hash } = window.location;
+  const ended = beginEnd();
+  if (!ended) return;
+  if (revoke && ended.refreshToken !== null) revoke(ended.refreshToken);
+
+  const ui = useUiStore.getState();
+  if (reason === 'signedOut') ui.clearSignInNotice();
+  else ui.setSignInNotice({ kind: 'sessionEnded' });
+
+  const to = reason === 'signedOut' ? '/' : signInUrl(`${pathname}${search}${hash}`);
+  try {
+    await navigate(to);
+  } catch (error) {
+    logger.warn('navigation after session end failed', {
+      reason,
+      name: error instanceof Error ? error.name : 'NonError',
+    });
+  } finally {
+    finishEnd(ended.epoch);
+  }
+}
+
+/**
+ * The single 401 handler, called by the HTTP client (REST 401, GraphQL `UNAUTHENTICATED`, SSE 401)
+ * and the session clock. A 401 without an active session (wrong credentials on the sign-in form)
+ * is left to the caller.
  */
 export function handleUnauthorized(): void {
-  if (!clearSession()) return;
-  const { pathname, search, hash } = window.location;
-  navigate(signInUrl(`${pathname}${search}${hash}`));
+  void endSession('unauthorized');
 }

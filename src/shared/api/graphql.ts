@@ -30,7 +30,8 @@ const CODE_STATUS: Record<string, { status: number; messageKey: ApiMessageKey }>
 /**
  * Runs one GraphQL query with variables (never string interpolation, principle II). GraphQL
  * reports failures with HTTP 200, so `errors` is checked first and normalised into `ApiError`;
- * `UNAUTHENTICATED` goes through the central 401 handler. Queries are safe reads and may retry.
+ * `UNAUTHENTICATED` goes through the central 401 handler. Runs in the client's `'session'` auth
+ * mode (bearer token, aborted when the session ends). Queries are safe reads and may retry.
  */
 export async function graphqlQuery<S extends z.ZodType>(
   query: string,
@@ -43,6 +44,7 @@ export async function graphqlQuery<S extends z.ZodType>(
     body: { query, variables },
     schema: envelopeSchema,
     safeRead: true,
+    auth: 'session',
     signal,
   });
   const first = envelope.errors?.[0];

@@ -1,7 +1,12 @@
 import type { ComponentType } from 'react';
 import type { RouteObject } from 'react-router';
+import { AdminRoute } from './AdminRoute';
 import { AppLayout } from './AppLayout';
+import { GuestOnly } from './guards/GuestOnly';
+import { RequireRole } from './guards/RequireRole';
+import { RequireSession } from './guards/RequireSession';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { resolveReturnPath } from './resolveReturnPath';
 import { RouteError } from './RouteError';
 
 export interface RouteOptions {
@@ -13,15 +18,74 @@ export interface RouteOptions {
 }
 
 /**
- * The route table. Every route is code-split and has its own error boundary (principles IV and
- * IX).
+ * The route table (data-model.md "Route classes"). Every route is code-split and has its own error
+ * boundary (principles IV and IX). Guards are layout routes: `GuestOnly` around sign-in and
+ * register, `RequireSession` around the signed-in pages, and `RequireRole` around admin.
  */
 export function buildRoutes({ loadStyleguide }: RouteOptions = {}): RouteObject[] {
+  // Where sign-in lands: a safe path that this very table can show (unknown paths → `/`).
+  const resolve = (candidate: string | null): string => resolveReturnPath(candidate, routes);
   const children: RouteObject[] = [
     {
       index: true,
       ErrorBoundary: RouteError,
       lazy: async () => ({ Component: (await import('./pages/HomePage')).HomePage }),
+    },
+    {
+      element: <GuestOnly resolveReturnPath={resolve} />,
+      ErrorBoundary: RouteError,
+      children: [
+        {
+          path: 'sign-in',
+          ErrorBoundary: RouteError,
+          lazy: async () => {
+            const { SignInPage } = await import('@/features/auth/pages');
+            return { element: <SignInPage resolveReturnPath={resolve} /> };
+          },
+        },
+        {
+          path: 'register',
+          ErrorBoundary: RouteError,
+          lazy: async () => {
+            const { RegisterPage } = await import('@/features/auth/pages');
+            return { element: <RegisterPage resolveReturnPath={resolve} /> };
+          },
+        },
+      ],
+    },
+    {
+      Component: RequireSession,
+      ErrorBoundary: RouteError,
+      children: [
+        {
+          path: 'orders',
+          ErrorBoundary: RouteError,
+          lazy: async () => ({ Component: (await import('@/features/orders')).OrdersPage }),
+        },
+        {
+          path: 'cart',
+          ErrorBoundary: RouteError,
+          lazy: async () => ({ Component: (await import('@/features/cart')).CartPage }),
+        },
+        {
+          path: 'notifications',
+          ErrorBoundary: RouteError,
+          lazy: async () => ({
+            Component: (await import('@/features/notifications')).NotificationsPage,
+          }),
+        },
+        {
+          element: <RequireRole role="ADMIN" />,
+          ErrorBoundary: RouteError,
+          children: [
+            {
+              path: 'admin',
+              ErrorBoundary: RouteError,
+              Component: AdminRoute,
+            },
+          ],
+        },
+      ],
     },
     {
       path: '*',
@@ -37,7 +101,10 @@ export function buildRoutes({ loadStyleguide }: RouteOptions = {}): RouteObject[
       lazy: async () => ({ Component: await loadStyleguide() }),
     });
   }
-  return [{ path: '/', Component: AppLayout, ErrorBoundary: RouteError, children }];
+  const routes: RouteObject[] = [
+    { path: '/', Component: AppLayout, ErrorBoundary: RouteError, children },
+  ];
+  return routes;
 }
 
 /** Loader of the styleguide chunk; referenced only behind `import.meta.env.DEV`. */

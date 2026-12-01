@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
-import { clearSession, startSession } from '@/shared/store/session';
+import { resetSession, startTestSession } from '@/shared/test/session';
 import { server } from '@/shared/test/server';
 import {
   assistantPaths,
@@ -25,7 +25,7 @@ function streamOf(text: string) {
 }
 
 afterEach(() => {
-  clearSession();
+  resetSession();
 });
 
 describe('parseAssistantEvent', () => {
@@ -45,7 +45,7 @@ describe('parseAssistantEvent', () => {
 
 describe('sendMessage', () => {
   it('should_stream_a_grounded_answer_with_the_token_in_the_header', async () => {
-    startSession('fake-token', { userId: 'u', roles: ['CUSTOMER'] });
+    startTestSession();
     let authorization: string | null = null;
     let url = '';
     let body: unknown;
@@ -83,8 +83,8 @@ describe('sendMessage', () => {
     await sendMessage(CONVERSATION, 'Where is my last order?', {
       onEvent: (e) => events.push(e),
     });
-    expect(authorization).toBe('Bearer fake-token');
-    expect(url).not.toContain('fake-token');
+    expect(authorization).toBe('Bearer fake-access-token-1');
+    expect(url).not.toContain('fake-access-token');
     expect(body).toEqual({ content: 'Where is my last order?' });
     expect(events.map((e) => e.type)).toEqual([
       'message.start',

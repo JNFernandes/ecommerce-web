@@ -6,7 +6,9 @@ export function NotFoundPage() {
   return (
     <section className="flex max-w-prose flex-col items-start gap-4">
       <title>Page not found</title>
-      <h1 className="text-2xl font-semibold text-ink">Page not found</h1>
+      <h1 tabIndex={-1} className="text-2xl font-semibold text-ink">
+        Page not found
+      </h1>
       <p className="text-base text-ink-soft">
         The address may be mistyped, or the page has moved. Check the address or go back to the home
         page.

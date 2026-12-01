@@ -1,7 +1,15 @@
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getAccessToken } from '@/shared/store/session';
 import { server } from '@/shared/test/server';
+import { resetSession, startTestSession } from '@/shared/test/session';
 import { createSseParser, streamSse, type SseMessage } from './sse';
+import { setSessionNavigator } from './unauthorized';
+
+afterEach(() => {
+  resetSession();
+  vi.unstubAllGlobals();
+});
 
 function collect() {
   const messages: SseMessage[] = [];
@@ -119,5 +127,44 @@ describe('streamSse', () => {
     await expect(streamSse('/stream', { body: {}, onMessage: vi.fn() })).rejects.toMatchObject({
       code: 'INVALID_RESPONSE',
     });
+  });
+
+  it('should_send_the_session_bearer_token', async () => {
+    startTestSession();
+    let authorization: string | null = null;
+    server.use(
+      http.post('/api/stream', ({ request }) => {
+        authorization = request.headers.get('Authorization');
+        return sseResponse(['event: a\ndata: 1\n\n']);
+      }),
+    );
+    await streamSse('/stream', { body: {}, onMessage: vi.fn() });
+    expect(authorization).toBe('Bearer fake-access-token-1');
+  });
+
+  it('should_stop_the_stream_when_the_session_ends', async () => {
+    startTestSession();
+    stubOpenStream('event: a\ndata: 1\n\n');
+    const done = streamSse('/stream', {
+      body: {},
+      onMessage: () => {
+        resetSession();
+      },
+    });
+    await expect(done).rejects.toMatchObject({ code: 'ABORTED' });
+  });
+
+  it('should_end_the_session_once_on_a_401_before_the_stream_opens', async () => {
+    const navigate = vi.fn(() => Promise.resolve());
+    setSessionNavigator(navigate);
+    startTestSession();
+    server.use(
+      http.post('/api/stream', () => HttpResponse.json({ message: 'fake error' }, { status: 401 })),
+    );
+    await expect(streamSse('/stream', { body: {}, onMessage: vi.fn() })).rejects.toMatchObject({
+      messageKey: 'unauthorized',
+    });
+    expect(getAccessToken()).toBeNull();
+    expect(navigate).toHaveBeenCalledTimes(1);
   });
 });

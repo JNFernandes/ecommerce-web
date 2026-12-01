@@ -1,3 +1,4 @@
+import { getSessionSignal } from '@/shared/store/session';
 import { buildHeaders, send } from './client';
 import { ApiError } from './errors';
 
@@ -70,15 +71,18 @@ export interface SseRequest {
 
 /**
  * Fetch-based SSE over POST (principle III): the token travels in the `Authorization` header,
- * never in the URL, so `EventSource` is not used. Errors before the stream opens are normalised
- * by the shared client (401 included). Never retried: posting a message is a mutation.
+ * never in the URL, so `EventSource` is not used. Runs in the client's `'session'` auth mode:
+ * ending the session aborts the stream (`ABORTED`) and a 401 before the stream opens runs the
+ * central handler. Never retried: posting a message is a mutation.
  */
 export async function streamSse(path: string, request: SseRequest): Promise<void> {
   const headers = buildHeaders({
     hasBody: true,
     accept: 'text/event-stream',
     sendRequestId: true,
+    auth: 'session',
   });
+  const sessionSignal = getSessionSignal();
   // Aborting this controller stops the fetch and its body: on caller abort, idle timeout or error.
   const stream = new AbortController();
   const failure: { error?: ApiError } = {};
@@ -89,17 +93,26 @@ export async function streamSse(path: string, request: SseRequest): Promise<void
   const onAbort = () => {
     stop(new ApiError({ status: 0, code: 'ABORTED', messageKey: 'aborted' }));
   };
-  if (request.signal?.aborted) onAbort();
-  request.signal?.addEventListener('abort', onAbort, { once: true });
+  const linked = [request.signal, sessionSignal].filter((s): s is AbortSignal => s !== undefined);
+  for (const signal of linked) {
+    if (signal.aborted) onAbort();
+    signal.addEventListener('abort', onAbort, { once: true });
+  }
 
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  // Before the stream opens, the client's error is the outcome: a 401 ends the session, which
+  // also aborts this stream, but the caller must still see `unauthorized`.
+  let opened = false;
   try {
     const response = await send(
       path,
       { method: 'POST', headers, body: JSON.stringify(request.body) },
       stream.signal,
       request.timeoutMs ?? 30_000,
+      'session',
+      sessionSignal,
     );
+    opened = true;
     const reader = response.body?.getReader();
     if (!reader || !response.headers.get('Content-Type')?.startsWith('text/event-stream')) {
       throw new ApiError({
@@ -134,10 +147,10 @@ export async function streamSse(path: string, request: SseRequest): Promise<void
     parser.push(decoder.decode());
     parser.end();
   } catch (error) {
-    throw failure.error ?? error;
+    throw opened ? (failure.error ?? error) : error;
   } finally {
     clearTimeout(idleTimer);
-    request.signal?.removeEventListener('abort', onAbort);
+    for (const signal of linked) signal.removeEventListener('abort', onAbort);
     stream.abort();
   }
 }
