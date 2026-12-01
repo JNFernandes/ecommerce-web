@@ -30,13 +30,13 @@ filters apply to these."
 
 States:
 
-| State         | When                             | Content                                                                                                                                                    |
-| ------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Loading       | list query pending, after 300 ms | `LoadingRegion` label "Loading products": 8 `ProductCard` skeletons in the grid; toolbar disabled; no count                                                |
-| Empty catalog | 0 items loaded                   | `EmptyState` "No products yet" / "Products will appear here as soon as the shop adds them." No action; toolbar hidden                                      |
-| No matches    | items > 0, 0 after search/filter | `EmptyState` "No products match your search" / "Try a different name or SKU, or show products that are sold out." Action: `Button` outline "Clear filters" |
-| Error         | query error                      | `ErrorState` "Products couldn't be loaded" / "Check your connection and try again." Retry "Try again"; `requestId` when present                            |
-| Success       | otherwise                        | grid of `ProductCard`s for the current page; `Pagination` when `pageCount > 1`                                                                             |
+| State         | When                             | Content                                                                                                                                                                     |
+| ------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Loading       | list query pending, after 300 ms | `LoadingRegion` label "Loading products": 8 `ProductCard` skeletons in the grid; toolbar disabled; no count                                                                 |
+| Empty catalog | 0 items loaded                   | `EmptyState` "No products yet" / "Products will appear here as soon as the shop adds them." No action; toolbar hidden                                                       |
+| No matches    | items > 0, 0 after search/filter | `EmptyState` "No products match your search" / "Try a different name or SKU, or show products that are sold out." Action: `Button` outline "Clear filters"                  |
+| Error         | query error                      | `ErrorState` "Products couldn't be loaded" / "Check your connection and try again." Retry "Try again"; `requestId` when present; toolbar disabled (kept, so nothing shifts) |
+| Success       | otherwise                        | grid of `ProductCard`s for the current page; `Pagination` when `pageCount > 1`                                                                                              |
 
 Product card (`li`, inside `ul.grid-products`, `article` with the name as its heading `h2`):
 

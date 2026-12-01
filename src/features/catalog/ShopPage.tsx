@@ -36,7 +36,9 @@ export function ShopPage() {
       <h1 tabIndex={-1} className="text-2xl font-semibold text-ink">
         Shop
       </h1>
-      {state.status === 'emptyCatalog' || state.status === 'error' ? null : (
+      {/* Kept (disabled) through loading and error so the results never move when the request
+          settles (CLS); only an empty catalog has nothing to search. */}
+      {state.status === 'emptyCatalog' ? null : (
         <ShopToolbar
           searchText={searchText}
           onSearchTextChange={setSearchText}
@@ -45,7 +47,7 @@ export function ShopPage() {
           sort={view.sort}
           onSortChange={setSort}
           searchRef={searchRef}
-          disabled={state.status === 'loading'}
+          disabled={state.status === 'loading' || state.status === 'error'}
         />
       )}
       <div className="flex min-h-96 flex-col gap-4">

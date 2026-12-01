@@ -461,6 +461,18 @@ describe('ShopPage search, filter, sort and pages', () => {
     await expectNoA11yViolations(container);
   });
 
+  it('should_keep_the_toolbar_disabled_in_the_error_state_so_nothing_shifts', async () => {
+    server.use(inventoryError('list', 500));
+    const { container } = renderShop();
+    expect(
+      await screen.findByRole('heading', { level: 2, name: "Products couldn't be loaded" }),
+    ).toBeInTheDocument();
+    expect(searchBox()).toBeDisabled();
+    expect(inStockOnly()).toBeDisabled();
+    expect(sortBy()).toBeDisabled();
+    await expectNoA11yViolations(container);
+  });
+
   it('should_hide_the_toolbar_for_an_empty_catalog', async () => {
     server.use(...catalogFixture([]));
     renderShop('/?q=key');
