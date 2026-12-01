@@ -4,10 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/api/errors';
+import { setSessionNavigator } from '@/shared/api/unauthorized';
 import { setErrorReporter } from '@/shared/lib/errorReport';
-import { clearSession, startSession } from '@/shared/store/session';
 import { useUiStore } from '@/shared/store/ui';
 import { expectNoA11yViolations } from '@/shared/test/axe';
+import { identityHandlers } from '@/shared/test/handlers/identity';
+import { server } from '@/shared/test/server';
+import { resetSession, startTestSession, testAdminProfile } from '@/shared/test/session';
 import { createQueryClient } from './queryClient';
 import { buildRoutes, styleguideLoader } from './routes';
 
@@ -16,15 +19,28 @@ function renderAt(
   routes: RouteObject[] = buildRoutes({ loadStyleguide: styleguideLoader }),
 ) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
-  return render(
+  const view = render(
     <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return { ...view, router };
+}
+
+function locationOf(router: ReturnType<typeof createMemoryRouter>): string {
+  const { pathname, search, hash } = router.state.location;
+  return `${pathname}${search}${hash}`;
+}
+
+async function signInThroughTheForm() {
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Email'), 'customer@example.test');
+  await user.type(screen.getByLabelText('Password'), 'fake password 1');
+  await user.click(screen.getByRole('button', { name: 'Sign in' }));
 }
 
 afterEach(() => {
-  clearSession();
+  resetSession();
   setErrorReporter(undefined);
   useUiStore.setState({ assistantOpen: false, toasts: [] });
 });
@@ -39,13 +55,21 @@ describe('app routes', () => {
     await expectNoA11yViolations(container);
   });
 
-  it('should_show_the_account_link_when_signed_in', async () => {
-    startSession('fake-token', { userId: 'u', roles: ['CUSTOMER'] });
+  it('should_show_the_account_menu_when_signed_in', async () => {
+    startTestSession();
     renderAt('/');
-    expect(await screen.findByRole('link', { name: 'Me, Your account' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Account menu for Ada Lovelace, initials AL' }),
+    ).toBeInTheDocument();
+  });
+
+  it('should_serve_the_sign_in_page', async () => {
+    renderAt('/sign-in');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
   });
 
   it('should_toggle_the_assistant_from_the_header', async () => {
+    startTestSession();
     renderAt('/');
     const button = await screen.findByRole('button', { name: 'Assistant' });
     await userEvent.click(button);
@@ -101,6 +125,79 @@ describe('app routes', () => {
     expect(screen.getByRole('dialog', { name: 'Cancel this order?' })).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('route protection', () => {
+  it('should_send_a_deep_link_through_sign_in_and_back_to_the_exact_path', async () => {
+    server.use(...identityHandlers);
+    setSessionNavigator(() => Promise.resolve());
+    const { router } = renderAt('/orders?page=2#top');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    expect(locationOf(router)).toBe('/sign-in?returnTo=%2Forders%3Fpage%3D2%23top');
+    await signInThroughTheForm();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Your orders' }),
+    ).toBeInTheDocument();
+    expect(locationOf(router)).toBe('/orders?page=2#top');
+  });
+
+  it.each([
+    ['an absolute URL', 'https://evil.example/orders'],
+    ['a protocol-relative URL', '//evil.example'],
+    ['the sign-in page', '/sign-in'],
+    ['an unknown path', '/no/such/page'],
+  ])('should_land_home_after_sign_in_when_the_return_path_is_%s', async (_label, returnTo) => {
+    server.use(...identityHandlers);
+    const { router } = renderAt(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+    await signInThroughTheForm();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome' })).toBeInTheDocument();
+    expect(locationOf(router)).toBe('/');
+  });
+
+  it.each(['/sign-in?returnTo=%2Fcart', '/register?returnTo=%2Fcart'])(
+    'should_send_a_signed_in_visit_to_%s_on_to_the_return_path',
+    async (path) => {
+      startTestSession();
+      const { router } = renderAt(path);
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Your cart' }),
+      ).toBeInTheDocument();
+      expect(locationOf(router)).toBe('/cart');
+    },
+  );
+
+  it.each([
+    ['/orders', 'Your orders'],
+    ['/cart', 'Your cart'],
+    ['/notifications', 'Notifications'],
+  ])('should_show_%s_to_a_signed_in_customer', async (path, heading) => {
+    startTestSession();
+    renderAt(path);
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+  });
+
+  it('should_tell_a_customer_they_have_no_access_to_admin', async () => {
+    startTestSession();
+    const { container, router } = renderAt('/admin');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'You do not have access' }),
+    ).toBeInTheDocument();
+    expect(locationOf(router)).toBe('/admin');
+    await expectNoA11yViolations(container);
+  });
+
+  it('should_show_the_admin_placeholder_to_an_administrator', async () => {
+    startTestSession(testAdminProfile);
+    renderAt('/admin');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Admin' })).toBeInTheDocument();
+    expect(screen.getByText('The admin area is on its way')).toBeInTheDocument();
+  });
+
+  it('should_send_a_signed_out_visit_to_admin_to_sign_in', async () => {
+    const { router } = renderAt('/admin');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    expect(locationOf(router)).toBe('/sign-in?returnTo=%2Fadmin');
   });
 });
 

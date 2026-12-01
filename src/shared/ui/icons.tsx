@@ -102,3 +102,10 @@ export const SquareIcon = (p: IconProps) => (
     <rect x="5.5" y="5.5" width="9" height="9" rx="1.5" fill="currentColor" />
   </Icon>
 );
+
+export const LockIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="4.25" y="9" width="11.5" height="8" rx="1.5" />
+    <path d="M6.75 9V6.5a3.25 3.25 0 016.5 0V9M10 12.25v1.5" />
+  </Icon>
+);

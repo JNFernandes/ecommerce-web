@@ -2,11 +2,12 @@ import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { setErrorReporter } from '@/shared/lib/errorReport';
-import { clearSession, getAccessToken, startSession } from '@/shared/store/session';
+import { getAccessToken } from '@/shared/store/session';
 import { server } from '@/shared/test/server';
+import { resetSession, startTestSession, testCredentials } from '@/shared/test/session';
 import { apiRequest, wait } from './client';
 import { ApiError } from './errors';
-import { setSignInNavigator } from './unauthorized';
+import { setSessionNavigator } from './unauthorized';
 
 vi.mock('./config', () => ({
   API_BASE_URL: '/api',
@@ -15,7 +16,6 @@ vi.mock('./config', () => ({
 }));
 
 const itemSchema = z.object({ id: z.string() });
-const profile = { userId: 'user-fake-1', roles: ['CUSTOMER'] as const, customerId: 'cust-fake-1' };
 
 async function failure(promise: Promise<unknown>): Promise<ApiError> {
   try {
@@ -27,22 +27,22 @@ async function failure(promise: Promise<unknown>): Promise<ApiError> {
   throw new Error('expected the request to fail');
 }
 
-let navigate: ReturnType<typeof vi.fn<(url: string) => void>>;
+let navigate: ReturnType<typeof vi.fn<(url: string) => Promise<void>>>;
 
 beforeEach(() => {
-  navigate = vi.fn<(url: string) => void>();
-  setSignInNavigator(navigate);
+  navigate = vi.fn<(url: string) => Promise<void>>(() => Promise.resolve());
+  setSessionNavigator(navigate);
   window.history.replaceState(null, '', '/orders/abc?tab=items');
 });
 
 afterEach(() => {
-  clearSession();
+  resetSession();
   setErrorReporter(undefined);
 });
 
 describe('apiRequest', () => {
   it('should_send_the_bearer_token_and_return_the_validated_body', async () => {
-    startSession('fake-token', profile);
+    startTestSession();
     let authorization: string | null = null;
     server.use(
       http.get('/api/items/1', ({ request }) => {
@@ -51,7 +51,7 @@ describe('apiRequest', () => {
       }),
     );
     await expect(apiRequest('/items/1', { schema: itemSchema })).resolves.toEqual({ id: '1' });
-    expect(authorization).toBe('Bearer fake-token');
+    expect(authorization).toBe('Bearer fake-access-token-1');
   });
 
   it('should_send_no_authorization_header_without_a_session', async () => {
@@ -220,7 +220,7 @@ describe('apiRequest', () => {
 
 describe('central 401 handling', () => {
   it('should_clear_the_session_once_and_return_to_the_current_page_after_sign_in', async () => {
-    startSession('fake-token', profile);
+    startTestSession();
     server.use(
       http.get('/api/me', () =>
         HttpResponse.json({ detail: 'Not authenticated' }, { status: 401 }),
@@ -244,6 +244,133 @@ describe('central 401 handling', () => {
     );
     const error = await failure(apiRequest('/identity/auth/login', { method: 'POST', body: {} }));
     expect(error.messageKey).toBe('unauthorized');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe('auth modes', () => {
+  /** Records the `Authorization` header of each call to `path` (`undefined` until called). */
+  function captureAuthorization(path: string): { value: string | null | undefined; calls: number } {
+    const seen: { value: string | null | undefined; calls: number } = {
+      value: undefined,
+      calls: 0,
+    };
+    server.use(
+      http.get(`/api${path}`, ({ request }) => {
+        seen.calls++;
+        seen.value = request.headers.get('Authorization');
+        return HttpResponse.json({ id: 'x' });
+      }),
+    );
+    return seen;
+  }
+
+  function unauthorizedAt(path: string) {
+    server.use(
+      http.get(`/api${path}`, () => HttpResponse.json({ message: 'fake error' }, { status: 401 })),
+    );
+  }
+
+  it('should_send_the_session_bearer_token_by_default', async () => {
+    startTestSession();
+    const seen = captureAuthorization('/mine');
+    await apiRequest('/mine', { schema: itemSchema });
+    expect(seen.value).toBe('Bearer fake-access-token-1');
+  });
+
+  it('should_abort_a_session_request_when_the_session_ends_mid_request', async () => {
+    startTestSession();
+    server.use(
+      http.get('/api/pending', async () => {
+        await delay('infinite');
+        return HttpResponse.json({ id: 'x' });
+      }),
+    );
+    const request = apiRequest('/pending', { schema: itemSchema });
+    resetSession();
+    const error = await failure(request);
+    expect(error.code).toBe('ABORTED');
+  });
+
+  it('should_end_the_session_once_when_a_session_request_gets_401', async () => {
+    startTestSession();
+    unauthorizedAt('/mine');
+    const error = await failure(apiRequest('/mine', { schema: itemSchema }));
+    expect(error.messageKey).toBe('unauthorized');
+    expect(getAccessToken()).toBeNull();
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('should_send_no_authorization_header_in_none_mode_even_with_a_session', async () => {
+    startTestSession();
+    const seen = captureAuthorization('/public');
+    await apiRequest('/public', { schema: itemSchema, auth: 'none' });
+    expect(seen.value).toBeNull();
+  });
+
+  it('should_return_a_401_in_none_mode_to_the_caller_without_ending_the_session', async () => {
+    startTestSession();
+    unauthorizedAt('/public');
+    const error = await failure(apiRequest('/public', { schema: itemSchema, auth: 'none' }));
+    expect(error.messageKey).toBe('unauthorized');
+    expect(getAccessToken()).toBe('fake-access-token-1');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('should_keep_a_none_mode_request_alive_when_the_session_ends', async () => {
+    startTestSession();
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get('/api/public', async () => {
+        await released;
+        return HttpResponse.json({ id: 'p' });
+      }),
+    );
+    const request = apiRequest('/public', { schema: itemSchema, auth: 'none' });
+    resetSession();
+    release();
+    await expect(request).resolves.toEqual({ id: 'p' });
+  });
+
+  it('should_send_an_explicit_bearer_token_instead_of_the_session_one', async () => {
+    startTestSession();
+    const seen = captureAuthorization('/me');
+    await apiRequest('/me', { schema: itemSchema, auth: { bearer: 'fake-pending-token' } });
+    expect(seen.value).toBe('Bearer fake-pending-token');
+  });
+
+  it('should_return_a_401_with_an_explicit_bearer_to_the_caller_without_ending_the_session', async () => {
+    startTestSession();
+    unauthorizedAt('/me');
+    const error = await failure(
+      apiRequest('/me', { schema: itemSchema, auth: { bearer: 'fake-pending-token' } }),
+    );
+    expect(error.messageKey).toBe('unauthorized');
+    expect(getAccessToken()).toBe('fake-access-token-1');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('should_end_an_expired_session_and_send_nothing', async () => {
+    const expiresAt = Date.now() - 1;
+    startTestSession(undefined, testCredentials({ expiresAt, renewAt: expiresAt - 60_000 }));
+    const seen = captureAuthorization('/mine');
+    const error = await failure(apiRequest('/mine', { schema: itemSchema }));
+    expect(error.code).toBe('ABORTED');
+    expect(seen.calls).toBe(0);
+    expect(getAccessToken()).toBeNull();
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith('/sign-in?returnTo=%2Forders%2Fabc%3Ftab%3Ditems');
+  });
+
+  it('should_not_check_expiry_in_none_mode', async () => {
+    const expiresAt = Date.now() - 1;
+    startTestSession(undefined, testCredentials({ expiresAt, renewAt: expiresAt - 60_000 }));
+    const seen = captureAuthorization('/public');
+    await apiRequest('/public', { schema: itemSchema, auth: 'none' });
+    expect(seen.calls).toBe(1);
     expect(navigate).not.toHaveBeenCalled();
   });
 });

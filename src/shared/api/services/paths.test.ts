@@ -8,6 +8,7 @@ describe('service paths', () => {
   it('should_match_the_documented_gateway_routes', () => {
     expect(identityPaths.login()).toBe('/identity/auth/login');
     expect(identityPaths.register()).toBe('/identity/auth/register');
+    expect(identityPaths.refresh()).toBe('/identity/auth/refresh');
     expect(identityPaths.logout()).toBe('/identity/auth/logout');
     expect(identityPaths.me()).toBe('/identity/users/me');
     expect(identityPaths.myPassword()).toBe('/identity/users/me/password');

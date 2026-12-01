@@ -1,11 +1,14 @@
 import { useState, type ReactNode } from 'react';
+import { Alert } from '@/shared/ui/Alert';
 import { ApprovalCard } from '@/shared/ui/ApprovalCard';
 import { AppHeader } from '@/shared/ui/AppHeader';
+import { AvatarMenu } from '@/shared/ui/AvatarMenu';
 import { Button } from '@/shared/ui/Button';
 import { Checkbox } from '@/shared/ui/Checkbox';
 import { Dialog } from '@/shared/ui/Dialog';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { ErrorState } from '@/shared/ui/ErrorState';
+import { NoAccessState } from '@/shared/ui/NoAccessState';
 import { OrderRail } from '@/shared/ui/OrderRail';
 import { ProductPlate } from '@/shared/ui/ProductPlate';
 import { QuantityStepper } from '@/shared/ui/QuantityStepper';
@@ -244,6 +247,42 @@ export function StyleguidePage() {
         />
       </Section>
 
+      <Section title="Alert">
+        <div className="flex max-w-prose flex-col gap-4">
+          <Alert tone="danger" title="That email and password don't match an account.">
+            Check them and try again.
+          </Alert>
+          <Alert tone="info" title="Your session ended. Sign in to continue." />
+          <Alert tone="danger" title="An account may already exist for this email.">
+            <a href="/sign-in" className="font-semibold text-spruce underline">
+              Sign in
+            </a>{' '}
+            Or use another email.
+          </Alert>
+        </div>
+      </Section>
+
+      <Section title="Avatar menu">
+        <Row>
+          <AvatarMenu
+            name="Ada Lovelace"
+            initials="AL"
+            items={[{ label: 'Sign out', onSelect: noop }]}
+          />
+        </Row>
+        <p className="text-ink-soft">
+          Closed by default. Open it with a click, Enter, Space or Arrow Down; Escape closes it and
+          returns focus to the button.
+        </p>
+      </Section>
+
+      <Section title="No access state">
+        <NoAccessState
+          headingLevel={2}
+          description="This page is for administrators. If you think you should have access, ask an administrator."
+        />
+      </Section>
+
       <Section title="Product plate">
         <Row>
           <div className="w-32">
@@ -368,27 +407,46 @@ export function StyleguidePage() {
               { to: '/', label: 'Home' },
               { to: '/styleguide', label: 'Styleguide' },
             ]}
-            notificationsHref="/notifications"
-            unreadNotifications={3}
-            cartHref="/cart"
-            cartCount={2}
-            assistantOpen={false}
-            onAssistantClick={noop}
-            user={{ label: 'Your account', initials: 'AB', href: '/account' }}
             signInHref="/sign-in"
+            account={{
+              name: 'Ada Lovelace',
+              initials: 'AL',
+              onSignOut: noop,
+              notificationsHref: '/notifications',
+              unreadNotifications: 3,
+              cartHref: '/cart',
+              cartCount: 2,
+              assistantOpen: false,
+              onAssistantClick: noop,
+            }}
+          />
+          <AppHeader
+            brand="Shop"
+            navLabel="Example, administrator"
+            nav={[
+              { to: '/', label: 'Home' },
+              { to: '/orders', label: 'Orders' },
+              { to: '/admin', label: 'Admin' },
+            ]}
+            signInHref="/sign-in"
+            account={{
+              name: 'Grace Hopper',
+              initials: 'GH',
+              onSignOut: noop,
+              notificationsHref: '/notifications',
+              unreadNotifications: 0,
+              cartHref: '/cart',
+              cartCount: 0,
+              assistantOpen: false,
+              onAssistantClick: noop,
+            }}
           />
           <AppHeader
             brand="Shop"
             navLabel="Example, signed out"
             nav={[{ to: '/', label: 'Home' }]}
-            notificationsHref="/notifications"
-            unreadNotifications={0}
-            cartHref="/cart"
-            cartCount={0}
-            assistantOpen
-            onAssistantClick={noop}
-            user={null}
             signInHref="/sign-in"
+            account={null}
           />
         </div>
         <p className="text-ink-soft">

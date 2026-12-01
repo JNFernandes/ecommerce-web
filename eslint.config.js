@@ -121,6 +121,11 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       ...jsxA11y.flatConfigs.strict.rules,
+      // DOM `autoFocus` stays banned. Components may take the prop when moving focus is the
+      // accessible behaviour (the `Alert` primitive focuses form-level errors, research R11).
+      'jsx-a11y/no-autofocus': ['error', { ignoreNonDOM: true }],
+      // Components such as `<RequireRole role="ADMIN" />` take a `role` prop that is not ARIA.
+      'jsx-a11y/aria-role': ['error', { ignoreNonDOM: true }],
       'react-refresh/only-export-components': ['error', { allowConstantExport: true }],
       // Principle I: app -> features -> shared; no feature-to-feature imports.
       'boundaries/dependencies': [
@@ -155,6 +160,41 @@ export default tseslint.config(
         },
       ],
       'boundaries/no-unknown-files': 'error',
+    },
+  },
+  {
+    // Principle II, research R1: tokens never leave shared/api. Features and the app reach
+    // credential flows only through @/shared/api/auth, which returns profiles, never tokens.
+    files: ['src/features/**/*.{ts,tsx}', 'src/app/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@/shared/api/services/identity',
+              importNames: ['login', 'refresh', 'logout'],
+              message: 'Token-bearing Identity calls are internal: use @/shared/api/auth.',
+            },
+            {
+              name: '@/shared/store/session',
+              importNames: [
+                'startSession',
+                'replaceCredentials',
+                'beginEnd',
+                'finishEnd',
+                'getAccessToken',
+                'getRefreshToken',
+                'getCredentialsClock',
+                'getSessionSignal',
+                'getEpoch',
+              ],
+              message:
+                'Session credentials and transitions are internal to shared/api: use @/shared/api/auth.',
+            },
+          ],
+        },
+      ],
     },
   },
   {

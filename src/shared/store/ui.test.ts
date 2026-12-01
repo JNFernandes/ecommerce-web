@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { useUiStore } from './ui';
 
 afterEach(() => {
-  useUiStore.setState({ assistantOpen: false, toasts: [] });
+  useUiStore.setState({ assistantOpen: false, toasts: [], signInNotice: null });
 });
 
 describe('ui store', () => {
@@ -24,5 +24,36 @@ describe('ui store', () => {
     useUiStore.getState().pushToast({ tone: 'neutral', title: 'Saved' });
     useUiStore.getState().dismissToast(9999);
     expect(useUiStore.getState().toasts).toHaveLength(1);
+  });
+});
+
+describe('sign-in notice', () => {
+  it('should_start_without_a_notice', () => {
+    expect(useUiStore.getState().signInNotice).toBeNull();
+  });
+
+  it('should_hold_the_session_ended_notice', () => {
+    useUiStore.getState().setSignInNotice({ kind: 'sessionEnded' });
+    expect(useUiStore.getState().signInNotice).toEqual({ kind: 'sessionEnded' });
+  });
+
+  it('should_hold_the_account_ready_notice_with_the_email', () => {
+    useUiStore.getState().setSignInNotice({ kind: 'accountReady', email: 'customer@example.test' });
+    expect(useUiStore.getState().signInNotice).toEqual({
+      kind: 'accountReady',
+      email: 'customer@example.test',
+    });
+  });
+
+  it('should_clear_the_notice', () => {
+    useUiStore.getState().setSignInNotice({ kind: 'sessionEnded' });
+    useUiStore.getState().clearSignInNotice();
+    expect(useUiStore.getState().signInNotice).toBeNull();
+  });
+
+  it('should_never_write_the_notice_to_browser_storage', () => {
+    useUiStore.getState().setSignInNotice({ kind: 'accountReady', email: 'customer@example.test' });
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
   });
 });

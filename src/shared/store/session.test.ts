@@ -1,47 +1,187 @@
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
-import { clearSession, getAccessToken, hasRole, startSession, useSession } from './session';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  beginEnd,
+  finishEnd,
+  getAccessToken,
+  getCredentialsClock,
+  getEpoch,
+  getRefreshToken,
+  getSessionSignal,
+  hasRole,
+  onSessionEnd,
+  replaceCredentials,
+  startSession,
+  useSession,
+  type Credentials,
+  type SessionProfile,
+} from './session';
 
-const profile = { userId: 'user-fake-1', roles: ['CUSTOMER'] as const, customerId: 'cust-fake-1' };
+const profile: SessionProfile = {
+  userId: 'user-fake-1',
+  name: 'Ada Lovelace',
+  email: 'customer@example.test',
+  roles: ['CUSTOMER'],
+  customerId: 'customer-fake-1',
+};
+
+const credentials: Credentials = {
+  accessToken: 'fake-access-token-1',
+  refreshToken: 'fake-refresh-token-1',
+  expiresAt: 1_000_000,
+  renewAt: 940_000,
+};
+
+function endFully(): void {
+  const ended = beginEnd();
+  if (ended) finishEnd(ended.epoch);
+}
 
 afterEach(() => {
-  clearSession();
+  endFully();
 });
 
 describe('session store', () => {
-  it('should_hold_the_token_in_memory_after_sign_in', () => {
-    startSession('fake-token', profile);
-    expect(getAccessToken()).toBe('fake-token');
+  it('should_start_an_active_session_with_a_new_epoch', () => {
+    const before = getEpoch();
+    const epoch = startSession(credentials, profile);
+    expect(epoch).toBeGreaterThan(before);
+    expect(getEpoch()).toBe(epoch);
+    expect(getAccessToken()).toBe('fake-access-token-1');
+    expect(getRefreshToken()).toBe('fake-refresh-token-1');
+    expect(getSessionSignal()?.aborted).toBe(false);
   });
 
-  it('should_expose_the_profile_but_not_the_token_to_components', () => {
+  it('should_drop_credentials_and_abort_requests_when_the_end_begins', () => {
+    const epoch = startSession(credentials, profile);
+    const signal = getSessionSignal();
+    const ended = beginEnd();
+    expect(ended).toEqual({ epoch: epoch + 1, refreshToken: 'fake-refresh-token-1' });
+    expect(getEpoch()).toBe(epoch + 1);
+    expect(getAccessToken()).toBeNull();
+    expect(getRefreshToken()).toBeNull();
+    expect(getCredentialsClock()).toBeNull();
+    expect(signal?.aborted).toBe(true);
+    expect(getSessionSignal()).toBeUndefined();
+  });
+
+  it('should_begin_the_end_only_once_and_only_from_active', () => {
+    expect(beginEnd()).toBeNull();
+    startSession(credentials, profile);
+    expect(beginEnd()).not.toBeNull();
+    expect(beginEnd()).toBeNull();
+  });
+
+  it('should_keep_the_profile_while_ending_and_clear_it_when_finished', () => {
+    startSession(credentials, profile);
     const { result } = renderHook(() => useSession());
-    expect(result.current).toEqual({ isAuthenticated: false, profile: null });
+    let ended: ReturnType<typeof beginEnd> = null;
     act(() => {
-      startSession('fake-token', profile);
+      ended = beginEnd();
     });
-    expect(result.current).toEqual({ isAuthenticated: true, profile });
-    expect(JSON.stringify(result.current)).not.toContain('fake-token');
+    expect(result.current).toEqual({ isAuthenticated: false, status: 'ending', profile });
+    act(() => {
+      if (ended) finishEnd(ended.epoch);
+    });
+    expect(result.current).toEqual({ isAuthenticated: false, status: 'signedOut', profile: null });
   });
 
-  it('should_report_clearing_only_once', () => {
-    startSession('fake-token', profile);
-    expect(clearSession()).toBe(true);
-    expect(clearSession()).toBe(false);
+  it('should_run_session_end_listeners_once_when_finished', () => {
+    const listener = vi.fn();
+    const unsubscribe = onSessionEnd(listener);
+    startSession(credentials, profile);
+    const ended = beginEnd();
+    expect(listener).not.toHaveBeenCalled();
+    if (ended) {
+      finishEnd(ended.epoch);
+      finishEnd(ended.epoch);
+    }
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    startSession(credentials, profile);
+    endFully();
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('should_keep_running_listeners_when_one_throws', () => {
+    const second = vi.fn();
+    const unsubscribeFirst = onSessionEnd(() => {
+      throw new Error('listener failed');
+    });
+    const unsubscribeSecond = onSessionEnd(second);
+    startSession(credentials, profile);
+    endFully();
+    expect(second).toHaveBeenCalledTimes(1);
+    unsubscribeFirst();
+    unsubscribeSecond();
+  });
+
+  it('should_ignore_finishing_a_stale_epoch', () => {
+    startSession(credentials, profile);
+    const ended = beginEnd();
+    if (!ended) throw new Error('expected the end to begin');
+    finishEnd(ended.epoch - 1);
+    const { result } = renderHook(() => useSession());
+    expect(result.current.status).toBe('ending');
+    act(() => {
+      finishEnd(ended.epoch);
+    });
+    expect(result.current.status).toBe('signedOut');
+  });
+
+  it('should_replace_credentials_only_for_the_current_epoch', () => {
+    const epoch = startSession(credentials, profile);
+    const rotated: Credentials = {
+      accessToken: 'fake-access-token-2',
+      refreshToken: 'fake-refresh-token-2',
+      expiresAt: 2_000_000,
+      renewAt: 1_940_000,
+    };
+    expect(replaceCredentials(epoch - 1, rotated)).toBe(false);
+    expect(getAccessToken()).toBe('fake-access-token-1');
+    expect(replaceCredentials(epoch, rotated)).toBe(true);
+    expect(getAccessToken()).toBe('fake-access-token-2');
+    expect(getEpoch()).toBe(epoch);
+    beginEnd();
+    expect(replaceCredentials(epoch, credentials)).toBe(false);
     expect(getAccessToken()).toBeNull();
   });
 
+  it('should_expose_the_credentials_clock', () => {
+    expect(getCredentialsClock()).toBeNull();
+    startSession(credentials, profile);
+    expect(getCredentialsClock()).toEqual({ expiresAt: 1_000_000, renewAt: 940_000 });
+  });
+
+  it('should_expose_the_profile_but_never_a_token_to_components', () => {
+    const { result } = renderHook(() => useSession());
+    expect(result.current).toEqual({ isAuthenticated: false, status: 'signedOut', profile: null });
+    act(() => {
+      startSession(credentials, profile);
+    });
+    expect(result.current).toEqual({ isAuthenticated: true, status: 'active', profile });
+    expect(JSON.stringify(result.current)).not.toContain('fake-access-token');
+    expect(JSON.stringify(result.current)).not.toContain('fake-refresh-token');
+  });
+
   it('should_never_write_the_session_to_browser_storage', () => {
-    startSession('fake-token', profile);
+    startSession(credentials, profile);
     expect(window.localStorage.length).toBe(0);
     expect(window.sessionStorage.length).toBe(0);
   });
 });
 
 describe('hasRole', () => {
-  it('should_check_the_verified_roles', () => {
+  it('should_be_false_without_a_profile', () => {
+    expect(hasRole(null, 'CUSTOMER')).toBe(false);
+    expect(hasRole(null, 'ADMIN')).toBe(false);
+  });
+
+  it('should_check_each_verified_role', () => {
     expect(hasRole(profile, 'CUSTOMER')).toBe(true);
     expect(hasRole(profile, 'ADMIN')).toBe(false);
-    expect(hasRole(null, 'CUSTOMER')).toBe(false);
+    const admin: SessionProfile = { ...profile, roles: ['ADMIN'], customerId: undefined };
+    expect(hasRole(admin, 'ADMIN')).toBe(true);
+    expect(hasRole(admin, 'CUSTOMER')).toBe(false);
   });
 });

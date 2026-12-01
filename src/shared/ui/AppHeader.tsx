@@ -1,5 +1,6 @@
 import { Link, NavLink } from 'react-router';
 import { cn } from '@/shared/lib/cn';
+import { AvatarMenu } from './AvatarMenu';
 import { BellIcon, CartIcon, ChatIcon } from './icons';
 
 export interface NavItem {
@@ -7,28 +8,29 @@ export interface NavItem {
   readonly label: string;
 }
 
-export interface HeaderUser {
-  /** Accessible name of the account link, e.g. "Your account". */
-  readonly label: string;
+/** The signed-in person and the controls only they see (contracts/ui.md). */
+export interface HeaderAccount {
+  /** Display name; names the avatar menu. */
+  readonly name: string;
   readonly initials: string;
-  readonly href: string;
-}
-
-export interface AppHeaderProps {
-  /** Wordmark text; links home. */
-  readonly brand: string;
-  readonly nav: readonly NavItem[];
+  readonly onSignOut: () => void;
   readonly notificationsHref: string;
   readonly unreadNotifications: number;
   readonly cartHref: string;
   readonly cartCount: number;
   readonly assistantOpen: boolean;
   readonly onAssistantClick: () => void;
-  /** Signed-in user, or `null` to show the sign-in link. */
-  readonly user: HeaderUser | null;
-  readonly signInHref: string;
+}
+
+export interface AppHeaderProps {
+  /** Wordmark text; links home. */
+  readonly brand: string;
+  readonly nav: readonly NavItem[];
   /** Accessible name of the navigation landmark; unique when several headers are shown. */
   readonly navLabel?: string;
+  readonly signInHref: string;
+  /** The signed-in account, or `null` when signed out: only wordmark, nav and "Sign in". */
+  readonly account: HeaderAccount | null;
 }
 
 const iconButton =
@@ -51,23 +53,12 @@ function countLabel(noun: string, count: number, suffix: string): string {
 }
 
 /**
- * The app header: wordmark, primary navigation (the current page carries `aria-current`),
- * notifications with an unread badge, the assistant toggle, the cart count and the account.
- * Counts are part of each control's accessible name, so the badge is never the only signal.
+ * The app header: wordmark and primary navigation (the current page carries `aria-current`).
+ * Signed in, it adds notifications with an unread badge, the assistant toggle, the cart count and
+ * the avatar menu; signed out, only a "Sign in" link. Counts are part of each control's accessible
+ * name, so the badge is never the only signal.
  */
-export function AppHeader({
-  brand,
-  nav,
-  notificationsHref,
-  unreadNotifications,
-  cartHref,
-  cartCount,
-  assistantOpen,
-  onAssistantClick,
-  user,
-  signInHref,
-  navLabel = 'Main',
-}: AppHeaderProps) {
+export function AppHeader({ brand, nav, navLabel = 'Main', signInHref, account }: AppHeaderProps) {
   return (
     <header className="border-b border-line bg-paper">
       <div className="mx-auto flex max-w-page flex-wrap items-center gap-x-6 gap-y-2 px-6 py-2">
@@ -95,43 +86,49 @@ export function AppHeader({
           </ul>
         </nav>
         <div className="ml-auto flex items-center gap-1">
-          <Link
-            to={notificationsHref}
-            className={iconButton}
-            aria-label={countLabel('Notifications', unreadNotifications, 'unread')}
-          >
-            <BellIcon />
-            <CountBadge count={unreadNotifications} />
-          </Link>
-          <button
-            type="button"
-            className={cn(iconButton, assistantOpen && 'bg-spruce-tint text-spruce')}
-            aria-label="Assistant"
-            aria-expanded={assistantOpen}
-            onClick={onAssistantClick}
-          >
-            <ChatIcon />
-          </button>
-          <Link
-            to={cartHref}
-            className={iconButton}
-            aria-label={countLabel('Cart', cartCount, cartCount === 1 ? 'item' : 'items')}
-          >
-            <CartIcon />
-            <CountBadge count={cartCount} />
-          </Link>
-          {user ? (
-            <Link
-              to={user.href}
-              className="ml-1 inline-flex size-11 items-center justify-center rounded-full bg-spruce text-sm font-semibold text-paper"
-            >
-              {user.initials}
-              <span className="sr-only">, {user.label}</span>
-            </Link>
+          {account ? (
+            <>
+              <Link
+                to={account.notificationsHref}
+                className={iconButton}
+                aria-label={countLabel('Notifications', account.unreadNotifications, 'unread')}
+              >
+                <BellIcon />
+                <CountBadge count={account.unreadNotifications} />
+              </Link>
+              <button
+                type="button"
+                className={cn(iconButton, account.assistantOpen && 'bg-spruce-tint text-spruce')}
+                aria-label="Assistant"
+                aria-expanded={account.assistantOpen}
+                onClick={account.onAssistantClick}
+              >
+                <ChatIcon />
+              </button>
+              <Link
+                to={account.cartHref}
+                className={iconButton}
+                aria-label={countLabel(
+                  'Cart',
+                  account.cartCount,
+                  account.cartCount === 1 ? 'item' : 'items',
+                )}
+              >
+                <CartIcon />
+                <CountBadge count={account.cartCount} />
+              </Link>
+              <div className="ml-1">
+                <AvatarMenu
+                  initials={account.initials}
+                  name={account.name}
+                  items={[{ label: 'Sign out', onSelect: account.onSignOut }]}
+                />
+              </div>
+            </>
           ) : (
             <Link
               to={signInHref}
-              className="ml-1 inline-flex min-h-11 items-center rounded-control px-3 text-sm font-semibold text-spruce hover:bg-spruce-tint"
+              className="inline-flex min-h-11 items-center rounded-control px-3 text-sm font-semibold text-spruce hover:bg-spruce-tint"
             >
               Sign in
             </Link>

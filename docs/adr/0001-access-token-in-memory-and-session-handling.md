@@ -30,17 +30,37 @@ caller's `id`, `roles` and `customerId` after verifying the token on the server.
   `401`s clear the session exactly once, and a `401` for wrong credentials is left to the sign-in
   form. It navigates to `/sign-in?returnTo=<path>`, where the path is validated as same-app and
   relative (`safeReturnPath`); anything else returns home, so there is no open redirect.
-- **Refresh is deferred** (`TODO(REFRESH_FLOW)`). Identity documents `POST /auth/refresh`, but the
-  bootstrap keeps no refresh token: an expired access token means signing in again. The sign-in
-  story will decide whether to keep the refresh token in memory and refresh once, single-flight,
-  on the first `401`, never retrying a refresh (a retried refresh is treated as theft by Identity).
+- **Refresh**: originally deferred (`TODO(REFRESH_FLOW)`); decided by US-01, see
+  [Amendment (US-01)](#amendment-us-01) below.
 
 ## Consequences
 
-- No token survives a reload or a new tab; sessions are short (at most the access token lifetime
-  until refresh lands).
+- No token survives a reload or a new tab. While the tab stays open, the session is renewed
+  before the access token expires (see the amendment).
 - XSS cannot read a token from storage, though code running in the page could still use the
   session while it lasts; the strict CSP of principle II remains necessary.
 - Roles shown in the UI may differ from the roles inside an older token until it expires (Identity
   documents this). Services stay the authority and may answer `403`; the UI handles it.
 - The UI's role checks (`hasRole`) are conveniences only; services enforce access.
+
+## Amendment (US-01)
+
+- Date: 2026-11-30
+- Status: Accepted (the decision above is unchanged; this records how refresh was resolved)
+
+- The **refresh token is kept in memory only**, next to the access token in
+  `shared/store/session.ts`, under the same rules: never in browser storage, cookies, the URL or
+  logs, and readable only inside `shared/api`. A page reload still ends the session.
+- **Renewal happens before expiry**, not on a `401`: at `renewAt = expiresAt − min(60 s,
+lifetime / 2)`, where `expiresAt = receivedAt + expiresIn × 1000` on the client clock (the token
+  is never decoded). The clock in `shared/api/auth/sessionClock.ts` also checks on `focus` and
+  `visibilitychange`, because background tabs throttle timers.
+- Renewal is **single-flight and never retried** (Identity treats a reused refresh token as theft).
+  `200` replaces both tokens; `401` ends the session through the central handler; any other failure
+  is logged (status only) and the session runs until `expiresAt`, when it ends with the
+  "Your session ended" notice. A refused request is never resent.
+- A result that arrives after the session ended or restarted is discarded (session epoch check).
+- **Sign-out revokes** the refresh token with `POST /auth/logout`, once, in the background, after
+  the session has already ended locally; a failure is logged with the status only. Access tokens
+  already issued stay valid until they expire (at most 15 minutes, Identity's documented
+  behaviour).

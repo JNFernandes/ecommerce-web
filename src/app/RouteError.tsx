@@ -5,6 +5,7 @@ import { reportError } from '@/shared/lib/errorReport';
 import { logger } from '@/shared/lib/logger';
 import { buttonBase, BUTTON_VARIANTS } from '@/shared/ui/buttonStyles';
 import { ErrorState } from '@/shared/ui/ErrorState';
+import { NoAccessState } from '@/shared/ui/NoAccessState';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 /**
@@ -14,17 +15,30 @@ import { NotFoundPage } from './pages/NotFoundPage';
 export function RouteError() {
   const error = useRouteError();
   const notFound = isRouteErrorResponse(error) && error.status === 404;
+  // A 403 means "not allowed", not "signed out": the session stays (FR-015) and nothing is broken.
+  const forbidden = error instanceof ApiError && error.status === 403;
   const requestId = error instanceof ApiError ? error.requestId : undefined;
 
   useEffect(() => {
-    if (notFound) return;
+    if (notFound || forbidden) return;
     logger.error('route failed to render', {
       name: error instanceof Error ? error.name : 'NonError',
     });
     reportError('route-boundary', error, requestId);
-  }, [error, notFound, requestId]);
+  }, [error, notFound, forbidden, requestId]);
 
   if (notFound) return <NotFoundPage />;
+  if (forbidden) {
+    return (
+      <>
+        <title>You do not have access</title>
+        <NoAccessState
+          headingLevel={1}
+          description="Your account can't open this page. If you think it should, ask an administrator."
+        />
+      </>
+    );
+  }
   return (
     <>
       <title>Something went wrong</title>

@@ -31,6 +31,20 @@ gateway strips only `/api` (`/api/orders` reaches Orders as `/orders`). The brow
 origin, so no CORS setup is needed. The design-system styleguide is at
 `http://localhost:5173/styleguide` in development only.
 
+## Signing in locally
+
+Sign-in talks to ecommerce-identity through the gateway, so the `ecommerce-infra` stack must be
+running.
+
+- **Customer:** open `/register` in the app and create an account with any fake email (for
+  example `you@example.test`); you are signed in straight away.
+- **Administrator:** Identity creates one at startup from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in
+  the `ecommerce-infra` environment. Set them locally and sign in with them; the header then shows
+  "Admin".
+
+Never commit a password, a token or a real email address. The session lives in memory only, so
+a reload signs you out.
+
 ## Scripts
 
 | Script                  | What it does                                                                                                             |

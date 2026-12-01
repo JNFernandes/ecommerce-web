@@ -1,59 +1,182 @@
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
+import { logger } from '@/shared/lib/logger';
 
-/** Roles documented by ecommerce-identity. */
+/** Roles documented by ecommerce-identity. Unknown roles are dropped before they get here. */
 export type Role = 'CUSTOMER' | 'ADMIN';
 
 /**
  * Who is signed in, as verified by Identity (`GET /api/identity/users/me`, ADR 0001). Never derived
- * from decoding the token in the browser.
+ * from decoding the token in the browser. `name` and `email` are for display only: never logged.
  */
 export interface SessionProfile {
   readonly userId: string;
+  readonly name: string;
+  readonly email: string;
   readonly roles: readonly Role[];
   /** Absent for users that never held `CUSTOMER` (admins). */
   readonly customerId?: string | undefined;
 }
 
-interface SessionState {
-  readonly accessToken: string | null;
-  readonly profile: SessionProfile | null;
+/**
+ * The tokens of the active session and when to renew and expire them (epoch milliseconds on the
+ * client clock: `expiresAt = receivedAt + expiresIn × 1000`). Readable only inside `shared/api`.
+ */
+export interface Credentials {
+  readonly accessToken: string;
+  readonly refreshToken: string;
+  readonly expiresAt: number;
+  readonly renewAt: number;
 }
 
 /**
- * In-memory session (constitution principle II, ADR 0001). The token lives only in this closure:
- * never in browser storage, cookies, the URL or logs, so a page reload ends the session.
+ * `signedOut → active → ending → signedOut` (data-model.md). `ending` means the credentials are
+ * already gone but the view is kept until navigation away from the current page has finished.
  */
-const sessionStore = createStore<SessionState>()(() => ({ accessToken: null, profile: null }));
+export type SessionStatus = 'signedOut' | 'active' | 'ending';
 
-/** Starts a session with a token and the profile Identity verified for it. */
-export function startSession(accessToken: string, profile: SessionProfile): void {
-  sessionStore.setState({ accessToken, profile });
+interface SessionState {
+  readonly status: SessionStatus;
+  readonly credentials: Credentials | null;
+  readonly profile: SessionProfile | null;
+  /** Incremented on every start and end; async results compare it before applying. */
+  readonly epoch: number;
+  /** Aborted when the session ends, cancelling every in-flight session request. */
+  readonly abort: AbortController | null;
 }
 
-/** Ends the session. Returns `true` only if a session was active, so callers can act once. */
-export function clearSession(): boolean {
-  const wasActive = sessionStore.getState().accessToken !== null;
-  sessionStore.setState({ accessToken: null, profile: null });
-  return wasActive;
+/**
+ * In-memory session (constitution principle II, ADR 0001). Credentials live only in this store:
+ * never in browser storage, cookies, the URL or logs, so a page reload ends the session.
+ */
+const sessionStore = createStore<SessionState>()(() => ({
+  status: 'signedOut',
+  credentials: null,
+  profile: null,
+  epoch: 0,
+  abort: null,
+}));
+
+const endListeners = new Set<() => void>();
+
+/**
+ * For `shared/api` only. Starts a session with credentials and the profile Identity confirmed for
+ * them, and returns the new epoch.
+ */
+export function startSession(credentials: Credentials, profile: SessionProfile): number {
+  const previous = sessionStore.getState();
+  previous.abort?.abort();
+  const epoch = previous.epoch + 1;
+  sessionStore.setState({
+    status: 'active',
+    credentials,
+    profile,
+    epoch,
+    abort: new AbortController(),
+  });
+  return epoch;
+}
+
+/**
+ * For `shared/api` only. Replaces the credentials after a renewal. Returns `false` and changes
+ * nothing when `epoch` is no longer the active session's (it ended or restarted meanwhile).
+ */
+export function replaceCredentials(epoch: number, credentials: Credentials): boolean {
+  const state = sessionStore.getState();
+  if (state.status !== 'active' || state.epoch !== epoch) return false;
+  sessionStore.setState({ credentials });
+  return true;
+}
+
+/**
+ * For `shared/api` only. First phase of ending the session: drops the credentials at once,
+ * aborts every in-flight session request and moves to `ending`. Returns the new epoch (for
+ * `finishEnd`) and the refresh token to revoke, or `null` when no session is active, so concurrent
+ * callers act exactly once.
+ */
+export function beginEnd(): { epoch: number; refreshToken: string | null } | null {
+  const state = sessionStore.getState();
+  if (state.status !== 'active') return null;
+  const refreshToken = state.credentials?.refreshToken ?? null;
+  const epoch = state.epoch + 1;
+  sessionStore.setState({ status: 'ending', credentials: null, epoch, abort: null });
+  state.abort?.abort();
+  return { epoch, refreshToken };
+}
+
+/**
+ * For `shared/api` only. Second phase of ending the session, once navigation has finished: clears
+ * the profile and runs the `onSessionEnd` listeners. Ignored unless `epoch` is the one `beginEnd`
+ * returned and the session is still `ending`.
+ */
+export function finishEnd(epoch: number): void {
+  const state = sessionStore.getState();
+  if (state.status !== 'ending' || state.epoch !== epoch) return;
+  sessionStore.setState({ status: 'signedOut', profile: null });
+  for (const listener of [...endListeners]) {
+    try {
+      listener();
+    } catch (error) {
+      // One failing listener must not stop the others from discarding data.
+      logger.error('session end listener failed', {
+        name: error instanceof Error ? error.name : 'NonError',
+      });
+    }
+  }
 }
 
 /** For `shared/api` only: the bearer token to send. Components never read the token. */
 export function getAccessToken(): string | null {
-  return sessionStore.getState().accessToken;
+  return sessionStore.getState().credentials?.accessToken ?? null;
 }
 
+/** For `shared/api` only: the refresh token, presented once to renew or revoke. */
+export function getRefreshToken(): string | null {
+  return sessionStore.getState().credentials?.refreshToken ?? null;
+}
+
+/** For `shared/api` only: when the active credentials should be renewed and when they expire. */
+export function getCredentialsClock(): { expiresAt: number; renewAt: number } | null {
+  const credentials = sessionStore.getState().credentials;
+  return credentials ? { expiresAt: credentials.expiresAt, renewAt: credentials.renewAt } : null;
+}
+
+/** For `shared/api` only: aborts when the active session ends; `undefined` without a session. */
+export function getSessionSignal(): AbortSignal | undefined {
+  return sessionStore.getState().abort?.signal;
+}
+
+/** For `shared/api` only: the current session epoch. */
+export function getEpoch(): number {
+  return sessionStore.getState().epoch;
+}
+
+/**
+ * Runs `listener` after every session end (sign-out, 401, expiry), once the view is cleared. The
+ * app uses it to cancel and clear the query cache. Returns an unsubscribe function.
+ */
+export function onSessionEnd(listener: () => void): () => void {
+  endListeners.add(listener);
+  return () => {
+    endListeners.delete(listener);
+  };
+}
+
+/** What components may know about the session: never a token. */
 export interface SessionView {
   readonly isAuthenticated: boolean;
+  readonly status: SessionStatus;
   readonly profile: SessionProfile | null;
 }
 
-const selectView = (state: SessionState): SessionProfile | null => state.profile;
+const selectStatus = (state: SessionState): SessionStatus => state.status;
+const selectProfile = (state: SessionState): SessionProfile | null => state.profile;
 
 /** React view of the session without the token: whether someone is signed in, and who. */
 export function useSession(): SessionView {
-  const profile = useStore(sessionStore, selectView);
-  return { isAuthenticated: profile !== null, profile };
+  const status = useStore(sessionStore, selectStatus);
+  const profile = useStore(sessionStore, selectProfile);
+  return { isAuthenticated: status === 'active', status, profile };
 }
 
 /** True when the signed-in user holds `role`. A UI convenience only: services enforce roles. */

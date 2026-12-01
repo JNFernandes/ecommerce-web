@@ -1,0 +1,281 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { createBrowserRouter, createMemoryRouter, RouterProvider } from 'react-router';
+import { RouterProvider as DomRouterProvider } from 'react-router/dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { apiRequest } from '@/shared/api/client';
+import { setSessionNavigator } from '@/shared/api/unauthorized';
+import { onSessionEnd } from '@/shared/store/session';
+import { useUiStore } from '@/shared/store/ui';
+import { expectNoA11yViolations } from '@/shared/test/axe';
+import { identityUrls } from '@/shared/test/handlers/identity';
+import { server } from '@/shared/test/server';
+import { resetSession, startTestSession, testAdminProfile } from '@/shared/test/session';
+import { createQueryClient } from './queryClient';
+import { AppLayout } from './AppLayout';
+import { buildRoutes } from './routes';
+
+function renderShell(path = '/') {
+  const router = createMemoryRouter(buildRoutes(), { initialEntries: [path] });
+  return render(
+    <QueryClientProvider client={createQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+}
+
+function navLinks(): string[] {
+  const nav = screen.getByRole('navigation', { name: 'Main' });
+  return [...nav.querySelectorAll('a')].map((link) => link.textContent);
+}
+
+/**
+ * The app as `App.tsx` wires it: a browser router (so `window.location` is the app's location),
+ * router navigation for session ends, and the query cache cleared when a session ends.
+ */
+function renderApp(path: string) {
+  window.history.replaceState(null, '', path);
+  const router = createBrowserRouter(buildRoutes());
+  const queryClient = createQueryClient();
+  setSessionNavigator((to) => router.navigate(to, { flushSync: true }));
+  stopListening = onSessionEnd(() => {
+    void queryClient.cancelQueries();
+    queryClient.clear();
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <DomRouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return { router, queryClient };
+}
+
+const SESSION_ENDED = 'Your session ended. Sign in to continue.';
+let stopListening: () => void = () => undefined;
+
+afterEach(() => {
+  stopListening();
+  stopListening = () => undefined;
+  resetSession();
+  useUiStore.setState({ toasts: [], signInNotice: null });
+  window.history.replaceState(null, '', '/');
+  vi.useRealTimers();
+});
+
+describe('AppLayout', () => {
+  it('should_show_a_customer_their_initials_and_orders_but_no_admin', async () => {
+    startTestSession();
+    const { container } = renderShell();
+    const avatar = await screen.findByRole('button', {
+      name: 'Account menu for Ada Lovelace, initials AL',
+    });
+    expect(avatar).toHaveTextContent('AL');
+    expect(navLinks()).toEqual(['Home', 'Orders']);
+    expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Notifications' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Cart' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
+    await expectNoA11yViolations(container);
+  });
+
+  it('should_show_an_administrator_without_a_customer_id_the_admin_link', async () => {
+    startTestSession(testAdminProfile);
+    renderShell();
+    expect(
+      await screen.findByRole('button', { name: 'Account menu for Grace Hopper, initials GH' }),
+    ).toHaveTextContent('GH');
+    expect(navLinks()).toEqual(['Home', 'Orders', 'Admin']);
+  });
+
+  it('should_show_the_page_skeleton_only_after_300_ms_of_loading', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/',
+          Component: AppLayout,
+          children: [
+            { index: true, element: <h1 tabIndex={-1}>Start</h1> },
+            {
+              path: 'slow',
+              lazy: async () => {
+                await held;
+                return { element: <h1 tabIndex={-1}>Slow page</h1> };
+              },
+            },
+          ],
+        },
+      ],
+      { initialEntries: ['/'] },
+    );
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    await act(async () => {
+      void router.navigate('/slow');
+      await Promise.resolve();
+    });
+    act(() => {
+      vi.advanceTimersByTime(299);
+    });
+    expect(screen.queryByText('Loading the page')).not.toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('Loading the page');
+    vi.useRealTimers();
+    release();
+    expect(await screen.findByRole('heading', { name: 'Slow page' })).toBeInTheDocument();
+    expect(screen.queryByText('Loading the page')).not.toBeInTheDocument();
+  });
+
+  it('should_show_only_home_and_sign_in_when_signed_out', async () => {
+    const { container } = renderShell();
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/sign-in',
+    );
+    expect(navLinks()).toEqual(['Home']);
+    expect(screen.queryByRole('button', { name: /Account menu/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument();
+    await expectNoA11yViolations(container);
+  });
+
+  it('should_sign_out_by_keyboard_land_home_and_discard_the_session_data', async () => {
+    server.use(http.post(identityUrls.logout, () => new HttpResponse(null, { status: 204 })));
+    startTestSession();
+    const user = userEvent.setup();
+    const { router, queryClient } = renderApp('/orders');
+    queryClient.setQueryData(['orders', 'list'], ['fake-order-1']);
+    const avatar = await screen.findByRole('button', {
+      name: 'Account menu for Ada Lovelace, initials AL',
+    });
+    avatar.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByText("You're signed out")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Account menu/ })).not.toBeInTheDocument();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+    expect(useUiStore.getState().signInNotice).toBeNull();
+  });
+
+  it('should_send_a_refused_session_to_sign_in_with_the_notice_shown_once', async () => {
+    server.use(http.get('/api/orders-probe', () => new HttpResponse(null, { status: 401 })));
+    startTestSession();
+    const user = userEvent.setup();
+    const { router } = renderApp('/orders?page=2');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Your orders' }),
+    ).toBeInTheDocument();
+
+    await act(async () => {
+      await apiRequest('/orders-probe').catch(() => undefined);
+    });
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/sign-in');
+    expect(router.state.location.search).toBe('?returnTo=%2Forders%3Fpage%3D2');
+    expect(screen.getAllByText(SESSION_ENDED)).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Home' }),
+    );
+    await act(async () => {
+      await router.navigate('/sign-in');
+    });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.queryByText(SESSION_ENDED)).not.toBeInTheDocument();
+  });
+
+  it('should_show_no_notice_and_not_redirect_for_a_401_without_a_session', async () => {
+    server.use(http.get('/api/orders-probe', () => new HttpResponse(null, { status: 401 })));
+    const { router } = renderApp('/sign-in');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    await act(async () => {
+      await apiRequest('/orders-probe').catch(() => undefined);
+    });
+    expect(router.state.location.pathname).toBe('/sign-in');
+    expect(router.state.location.search).toBe('');
+    expect(screen.queryByText(SESSION_ENDED)).not.toBeInTheDocument();
+    expect(useUiStore.getState().signInNotice).toBeNull();
+  });
+
+  it('should_open_the_assistant_placeholder_dialog_and_return_focus_on_close', async () => {
+    startTestSession();
+    const user = userEvent.setup();
+    const { container } = renderShell();
+    const assistant = await screen.findByRole('button', { name: 'Assistant' });
+    expect(assistant).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(assistant);
+    const dialog = screen.getByRole('dialog', { name: "The assistant isn't available yet" });
+    expect(assistant).toHaveAttribute('aria-expanded', 'true');
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    await user.tab();
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    await user.tab({ shift: true });
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    await expectNoA11yViolations(container);
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(assistant).toHaveAttribute('aria-expanded', 'false');
+    expect(assistant).toHaveFocus();
+  });
+
+  it('should_make_the_skip_link_the_first_focusable_element', async () => {
+    startTestSession();
+    const user = userEvent.setup();
+    renderShell();
+    await screen.findByRole('button', { name: 'Account menu for Ada Lovelace, initials AL' });
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveFocus();
+  });
+
+  it.each([
+    ['/', 'Home'],
+    ['/orders', 'Orders'],
+    ['/admin', 'Admin'],
+  ])('should_mark_the_current_link_on_%s', async (path, label) => {
+    startTestSession(testAdminProfile);
+    renderShell(path);
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    await waitFor(() => {
+      expect(within(nav).getByRole('link', { name: label })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+    });
+    const others = within(nav)
+      .getAllByRole('link')
+      .filter((link) => link.textContent !== label);
+    for (const link of others) expect(link).not.toHaveAttribute('aria-current');
+  });
+
+  it('should_link_home_from_the_not_found_page', async () => {
+    renderShell('/no-such-page');
+    const main = await screen.findByRole('main');
+    expect(await within(main).findByRole('link', { name: /home/i })).toHaveAttribute('href', '/');
+  });
+
+  it('should_render_the_shell_and_sign_in_without_any_request', async () => {
+    // Setup fails the test on any unhandled request; no handler is installed here.
+    const { container } = renderShell('/sign-in');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+    await expectNoA11yViolations(container);
+  });
+});
