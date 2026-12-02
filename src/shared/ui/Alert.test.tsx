@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import { expectNoA11yViolations } from '@/shared/test/axe';
 import { Alert } from './Alert';
 
@@ -46,5 +47,35 @@ describe('Alert', () => {
     const alert = screen.getByRole('alert');
     expect(alert).not.toHaveFocus();
     expect(alert).not.toHaveAttribute('tabindex');
+  });
+
+  it('should_show_no_dismiss_button_without_on_dismiss', () => {
+    render(<Alert tone="info" title="A notice" />);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('should_call_on_dismiss_when_the_dismiss_button_is_clicked', async () => {
+    const onDismiss = vi.fn();
+    const { container } = render(<Alert tone="info" title="A notice" onDismiss={onDismiss} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    await expectNoA11yViolations(container);
+  });
+
+  it('should_call_on_dismiss_from_the_keyboard', async () => {
+    const onDismiss = vi.fn();
+    render(<Alert tone="info" title="A notice" onDismiss={onDismiss} />);
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Dismiss' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard(' ');
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+  });
+
+  it('should_use_a_custom_dismiss_label', () => {
+    render(
+      <Alert tone="danger" title="A problem" onDismiss={vi.fn()} dismissLabel="Dismiss notice" />,
+    );
+    expect(screen.getByRole('button', { name: 'Dismiss notice' })).toHaveClass('size-11');
   });
 });

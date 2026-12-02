@@ -3,6 +3,7 @@ import {
   finishEnd,
   startSession,
   type Credentials,
+  type EndReason,
   type SessionProfile,
 } from '@/shared/store/session';
 
@@ -45,8 +46,13 @@ export function startTestSession(
 
 /** Ends any session (active or ending) without navigating; for `afterEach`. */
 export function resetSession(): void {
+  endTestSession('signedOut');
+}
+
+/** Ends the active session with `reason` (both phases, no navigation), as `endSession` would. */
+export function endTestSession(reason: EndReason): void {
   const ended = beginEnd();
-  if (ended) finishEnd(ended.epoch);
+  if (ended) finishEnd(ended.epoch, reason);
 }
 
 /**
@@ -56,6 +62,6 @@ export function resetSession(): void {
 export function beginTestSessionEnd(): () => void {
   const ended = beginEnd();
   return () => {
-    if (ended) finishEnd(ended.epoch);
+    if (ended) finishEnd(ended.epoch, 'signedOut');
   };
 }

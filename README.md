@@ -12,6 +12,14 @@ live order tracking, notifications and an AI assistant, and administrators an ad
 >   sort by name, pages of 24, all kept in a shareable address), the public product page with a
 >   quantity stepper, and the in-memory cart foundation (Add to cart with Undo, the header count,
 >   emptied on reload and sign-out).
+> - **US-03 Cart and checkout:** the `/cart` page (lines with unit prices, quantities with
+>   announced changes, removal with predictable focus, empty state), stock and price revalidation
+>   each time the cart opens (lowered quantities and changed prices with a notice, "No longer
+>   available", "Availability unknown" with Retry, "Price unavailable"), the "Order summary" with
+>   the estimated subtotal, **checkout** (Place order: a re-check, then one never-retried
+>   `POST /api/orders`, a plain message for every failure with the cart kept, blocked for
+>   non-customers), the cart kept for the same customer across a re-sign-in, and the "Order
+>   placed" screen that reads the order's status and total and polls while it is pending.
 >
 > The other features arrive with their user stories.
 

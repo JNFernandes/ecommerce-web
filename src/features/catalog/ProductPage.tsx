@@ -9,6 +9,7 @@ import { ProductPlate } from '@/shared/ui/ProductPlate';
 import { QuantityStepper } from '@/shared/ui/QuantityStepper';
 import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { StockBadge } from '@/shared/ui/StockBadge';
+import { ProductPrice } from './components/ProductPrice';
 import { useAddToCart } from './hooks/useAddToCart';
 import { useProduct, type BlockedReason, type ProductView } from './hooks/useProduct';
 import { backToShopHref } from './lib/backToShop';
@@ -23,7 +24,7 @@ const headingClasses = 'text-2xl font-semibold text-ink';
 
 /**
  * `/products/:productId`: one product, public and deep-linkable (specs/002-catalog/contracts/ui.md).
- * Name, SKU, stock, a quantity stepper capped by what can still be added and Add to cart, with a
+ * Name, SKU, price, stock, a quantity stepper capped by what can still be added and Add to cart, with a
  * visible reason when adding is blocked; loading, not-found and error states.
  */
 export function ProductPage() {
@@ -103,6 +104,7 @@ function ProductDetails({ view }: { readonly view: Extract<ProductView, { status
             {product.name}
           </h1>
           <p className="text-sm text-ink-soft">SKU {product.id}</p>
+          <ProductPrice product={product} className="text-2xl" />
           <StockBadge state={stock} className="self-start" />
         </div>
         <div className="flex flex-wrap items-end gap-4">
@@ -150,6 +152,7 @@ function ProductSkeleton() {
         <div className="flex flex-col gap-4">
           <Skeleton className="h-8 w-3/4" />
           <Skeleton className="h-5 w-24" />
+          <Skeleton className="h-8 w-24" />
           <Skeleton className="h-7 w-28 rounded-full" />
           <div className="flex flex-wrap items-end gap-4">
             <Skeleton className="h-16 w-36" />

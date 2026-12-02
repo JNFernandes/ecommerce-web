@@ -1,27 +1,11 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expectNoSeriousA11yViolations, expectNoSidewaysScroll } from './support/a11y';
 import { mockInventory } from './support/inventory';
 
 /**
  * US-02 "browse and add to cart" against the production build, with Inventory mocked by
  * `page.route` (the five seeded products).
  */
-
-async function expectNoSeriousA11yViolations(page: Page) {
-  const results = await new AxeBuilder({ page }).analyze();
-  const blocking = results.violations.filter(
-    (v) => v.impact === 'serious' || v.impact === 'critical',
-  );
-  expect(blocking.map((v) => `${v.id} ${v.nodes.map((n) => n.html).join(' | ')}`)).toEqual([]);
-}
-
-async function expectNoSidewaysScroll(page: Page) {
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-    ),
-  ).toBe(true);
-}
 
 /** Presses `key` until `target` has focus (at most `max` presses). */
 async function pressUntilFocused(page: Page, target: Locator, key = 'Tab', max = 60) {

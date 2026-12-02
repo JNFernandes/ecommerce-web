@@ -9,6 +9,7 @@ const STATES: readonly [StockState, string][] = [
   [{ kind: 'low', count: 3 }, 'Only 3 left'],
   [{ kind: 'soldOut' }, 'Sold out'],
   [{ kind: 'unknown' }, 'Availability unknown'],
+  [{ kind: 'gone' }, 'No longer available'],
 ];
 
 describe('StockBadge', () => {
@@ -28,6 +29,18 @@ describe('StockBadge', () => {
   it('should_use_the_amber_tint_for_low_stock', () => {
     render(<StockBadge state={{ kind: 'low', count: 1 }} />);
     expect(screen.getByText('Only 1 left').className).toContain('bg-amber-tint');
+  });
+
+  it('should_style_no_longer_available_like_sold_out', () => {
+    render(
+      <>
+        <StockBadge state={{ kind: 'soldOut' }} />
+        <StockBadge state={{ kind: 'gone' }} />
+      </>,
+    );
+    expect(screen.getByText('No longer available').className).toBe(
+      screen.getByText('Sold out').className,
+    );
   });
 
   it.each(STATES)('should_have_no_accessibility_violations_for_%j', async (state) => {

@@ -1,6 +1,6 @@
 import { logger } from '@/shared/lib/logger';
 import { safeReturnPath } from '@/shared/lib/returnPath';
-import { beginEnd, finishEnd } from '@/shared/store/session';
+import { beginEnd, finishEnd, type EndReason } from '@/shared/store/session';
 import { useUiStore } from '@/shared/store/ui';
 
 /** Route of the sign-in screen (owned by the `auth` feature). */
@@ -9,8 +9,7 @@ export const SIGN_IN_PATH = '/sign-in';
 /** Route of the register screen (owned by the `auth` feature). */
 export const REGISTER_PATH = '/register';
 
-/** Why a session ends: the person signed out, a request was refused, or the credentials expired. */
-export type EndReason = 'signedOut' | 'unauthorized' | 'expired';
+export type { EndReason } from '@/shared/store/session';
 
 /** Navigates to `to` and resolves once the navigation has finished. */
 export type SessionNavigator = (to: string) => Promise<void>;
@@ -63,7 +62,7 @@ export async function endSession(
       name: error instanceof Error ? error.name : 'NonError',
     });
   } finally {
-    finishEnd(ended.epoch);
+    finishEnd(ended.epoch, reason);
   }
 }
 

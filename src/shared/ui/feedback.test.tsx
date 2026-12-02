@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoA11yViolations } from '@/shared/test/axe';
 import { Button } from './Button';
@@ -102,6 +103,20 @@ describe('EmptyState', () => {
     render(<EmptyState title="Nothing here" description="d" headingLevel={3} />);
     expect(screen.getByRole('heading', { level: 3 })).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('should_make_the_heading_a_focus_target_when_given_a_heading_ref', () => {
+    const ref = createRef<HTMLHeadingElement>();
+    render(<EmptyState title="Nothing here" description="d" headingRef={ref} />);
+    const heading = screen.getByRole('heading', { level: 2, name: 'Nothing here' });
+    expect(heading).toHaveAttribute('tabindex', '-1');
+    ref.current?.focus();
+    expect(heading).toHaveFocus();
+  });
+
+  it('should_leave_the_heading_out_of_focus_order_by_default', () => {
+    render(<EmptyState title="Nothing here" description="d" />);
+    expect(screen.getByRole('heading', { level: 2 })).not.toHaveAttribute('tabindex');
   });
 });
 

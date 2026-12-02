@@ -19,20 +19,38 @@ export const inventoryUrls = {
 
 export type InventoryEndpoint = keyof typeof inventoryUrls;
 
+/** A list price as Inventory documents it (US-05), or `null` for a product without one. */
+export type PriceFixture = { readonly amount: number; readonly currency: string } | null;
+
 export interface ProductFixture {
   readonly id: string;
   readonly name: string;
   readonly availableQuantity: number;
+  readonly price: PriceFixture;
 }
 
-/** The five seeded products, in id order. */
+const eur = (amount: number): PriceFixture => ({ amount, currency: 'EUR' });
+
+/** The five seeded products, in id order, with the seeded EUR prices. */
 export const productsFixture: readonly ProductFixture[] = [
-  { id: 'SKU-001', name: 'Wireless Mouse', availableQuantity: 10 },
-  { id: 'SKU-002', name: 'Mechanical Keyboard', availableQuantity: 25 },
-  { id: 'SKU-003', name: 'USB-C Hub', availableQuantity: 100 },
-  { id: 'SKU-004', name: '27-inch Monitor', availableQuantity: 5 },
-  { id: 'SKU-005', name: 'Webcam HD', availableQuantity: 0 },
+  { id: 'SKU-001', name: 'Wireless Mouse', availableQuantity: 10, price: eur(24.99) },
+  { id: 'SKU-002', name: 'Mechanical Keyboard', availableQuantity: 25, price: eur(89.9) },
+  { id: 'SKU-003', name: 'USB-C Hub', availableQuantity: 100, price: eur(19.99) },
+  { id: 'SKU-004', name: '27-inch Monitor', availableQuantity: 5, price: eur(229) },
+  { id: 'SKU-005', name: 'Webcam HD', availableQuantity: 0, price: eur(49.5) },
 ];
+
+/** A seeded product's fixture, for building overrides. */
+function fixtureOf(id: string): ProductFixture {
+  return (
+    productsFixture.find((product) => product.id === id) ?? {
+      id,
+      name: 'Fake Product',
+      availableQuantity: 1,
+      price: eur(1),
+    }
+  );
+}
 
 function numberParam(url: URL, name: string, fallback: number): number {
   const value = Number(url.searchParams.get(name) ?? fallback);
@@ -109,4 +127,61 @@ export function inventoryPending(endpoint: InventoryEndpoint): HttpHandler {
     await delay('infinite');
     return HttpResponse.json({});
   });
+}
+
+/**
+ * Per-test stock overrides of `GET /products/{id}` for one product (US-03 revalidation). Other ids
+ * fall through to the handlers registered before. Register them after the happy path, in a later
+ * call (`server.use` puts the latest call first): `server.use(withStock('SKU-001', 3))`.
+ */
+function forProduct(id: string, respond: () => Response): HttpHandler {
+  return http.get(inventoryUrls.product, ({ params }) =>
+    params.id === id ? respond() : undefined,
+  );
+}
+
+/** Serves `id` from the fixtures with its stock replaced by `availableQuantity`. */
+export function withStock(id: string, availableQuantity: number, name?: string): HttpHandler {
+  const fixture = fixtureOf(id);
+  return forProduct(id, () =>
+    HttpResponse.json({ ...fixture, name: name ?? fixture.name, availableQuantity }),
+  );
+}
+
+/**
+ * Serves `id` from the fixtures with its price replaced: a new price, or `null` for a product
+ * without one. `withPrice('SKU-001', { amount: 10, currency: 'USD' })` makes a mixed-currency cart.
+ */
+export function withPrice(id: string, price: PriceFixture): HttpHandler {
+  return forProduct(id, () => HttpResponse.json({ ...fixtureOf(id), price }));
+}
+
+/** Serves `id` with its seeded amount in US dollars: a cart with it holds two currencies. */
+export function withOtherCurrency(id: string): HttpHandler {
+  const { price } = fixtureOf(id);
+  return withPrice(id, { amount: price?.amount ?? 1, currency: 'USD' });
+}
+
+/** Answers `404` for `id`: the product no longer exists. */
+export function withProductGone(id: string): HttpHandler {
+  return forProduct(id, () =>
+    HttpResponse.json(
+      { type: 'about:blank', title: 'Not Found', status: 404, detail: `Product ${id} not found` },
+      { status: 404, headers: { 'Content-Type': 'application/problem+json' } },
+    ),
+  );
+}
+
+/** Answers `status` for `id` (e.g. `500` with `X-Request-Id: req-fake-1`). */
+export function withStockFailure(
+  id: string,
+  status: number,
+  headers?: Record<string, string>,
+): HttpHandler {
+  return forProduct(id, () =>
+    HttpResponse.json(
+      { type: 'about:blank', title: 'Error', status },
+      { status, ...(headers ? { headers } : {}) },
+    ),
+  );
 }

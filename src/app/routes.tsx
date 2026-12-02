@@ -64,14 +64,31 @@ export function buildRoutes({ loadStyleguide }: RouteOptions = {}): RouteObject[
       ErrorBoundary: RouteError,
       children: [
         {
+          // Reads a just-placed order; never places one (specs/003-cart-checkout).
+          path: 'orders/placed/:orderId',
+          ErrorBoundary: RouteError,
+          lazy: async () => ({
+            Component: (await import('@/features/checkout/pages')).OrderPlacedPage,
+          }),
+        },
+        {
           path: 'orders',
           ErrorBoundary: RouteError,
           lazy: async () => ({ Component: (await import('@/features/orders')).OrdersPage }),
         },
         {
+          // The cart and the checkout are separate features joined here (research R6).
           path: 'cart',
           ErrorBoundary: RouteError,
-          lazy: async () => ({ Component: (await import('@/features/cart')).CartPage }),
+          lazy: async () => {
+            const [{ CartPage }, { CheckoutPanel }] = await Promise.all([
+              import('@/features/cart'),
+              import('@/features/checkout'),
+            ]);
+            return {
+              element: <CartPage renderCheckout={(cart) => <CheckoutPanel cart={cart} />} />,
+            };
+          },
         },
         {
           path: 'notifications',

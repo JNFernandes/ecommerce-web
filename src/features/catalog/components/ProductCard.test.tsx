@@ -7,7 +7,12 @@ import { expectNoA11yViolations } from '@/shared/test/axe';
 import { renderWithRouter } from '@/shared/test/render';
 import { ProductCard } from './ProductCard';
 
-const mouse: Product = { id: 'SKU-001', name: 'Wireless Mouse', availableQuantity: 10 };
+const mouse: Product = {
+  id: 'SKU-001',
+  name: 'Wireless Mouse',
+  availableQuantity: 10,
+  price: { amount: 24.99, currency: 'EUR' },
+};
 const webcam: Product = { id: 'SKU-005', name: 'Webcam HD', availableQuantity: 0 };
 const linkState = { shopSearch: '?q=mouse' };
 
@@ -28,7 +33,7 @@ function renderCard(product: Product, onAdd: (product: Product) => void) {
 }
 
 describe('ProductCard', () => {
-  it('should_show_the_sku_name_link_stock_and_add_button', async () => {
+  it('should_show_the_sku_name_link_price_stock_and_add_button', async () => {
     const { container } = renderCard(mouse, vi.fn());
     const card = screen.getByRole('article');
     const heading = within(card).getByRole('heading', { level: 2, name: 'Wireless Mouse' });
@@ -37,8 +42,18 @@ describe('ProductCard', () => {
     expect(within(card).getByText('SKU SKU-001')).toBeInTheDocument();
     expect(within(card).getByText('In stock')).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Add Wireless Mouse to cart' })).toBeEnabled();
-    expect(card).not.toHaveTextContent(/€|\$|price/i);
+    expect(within(card).getByText('€24.99')).toBeInTheDocument();
+    expect(card).toHaveTextContent('Price €24.99');
     await expectNoA11yViolations(container);
+  });
+
+  it.each([
+    ['no price', null],
+    ['an unsupported currency', { amount: 5, currency: 'XYZ' }],
+  ])('should_show_price_unavailable_for_%s', (_label, price) => {
+    renderCard({ ...mouse, price }, vi.fn());
+    expect(screen.getByText('Price unavailable')).toBeInTheDocument();
+    expect(screen.queryByText(/€/)).not.toBeInTheDocument();
   });
 
   it('should_encode_the_id_in_the_product_link', () => {

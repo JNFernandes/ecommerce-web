@@ -20,17 +20,27 @@ export interface ToastMessage {
 export type SignInNotice =
   { readonly kind: 'sessionEnded' } | { readonly kind: 'accountReady'; readonly email: string };
 
+/**
+ * A warning for the cart page (specs/003-cart-checkout research R7): a placement was abandoned
+ * while its request was in flight, so nobody knows whether the order exists.
+ */
+export type CheckoutNotice = { readonly kind: 'unconfirmed' };
+
 interface UiState {
   readonly assistantOpen: boolean;
   readonly toasts: readonly ToastMessage[];
   /** Shown once by the sign-in screen, which clears it when it unmounts. */
   readonly signInNotice: SignInNotice | null;
+  /** Shown by the cart page until dismissed or until an order is placed. */
+  readonly checkoutNotice: CheckoutNotice | null;
   setAssistantOpen: (open: boolean) => void;
   /** Queues a toast (replacing queued ones of the same `group`) and returns its id. */
   pushToast: (toast: Omit<ToastMessage, 'id'>) => number;
   dismissToast: (id: number) => void;
   setSignInNotice: (notice: SignInNotice) => void;
   clearSignInNotice: () => void;
+  setCheckoutNotice: (notice: CheckoutNotice) => void;
+  clearCheckoutNotice: () => void;
 }
 
 let nextToastId = 1;
@@ -43,6 +53,7 @@ export const useUiStore = create<UiState>()((set) => ({
   assistantOpen: false,
   toasts: [],
   signInNotice: null,
+  checkoutNotice: null,
   setAssistantOpen: (open) => {
     set({ assistantOpen: open });
   },
@@ -66,5 +77,11 @@ export const useUiStore = create<UiState>()((set) => ({
   },
   clearSignInNotice: () => {
     set({ signInNotice: null });
+  },
+  setCheckoutNotice: (notice) => {
+    set({ checkoutNotice: notice });
+  },
+  clearCheckoutNotice: () => {
+    set({ checkoutNotice: null });
   },
 }));

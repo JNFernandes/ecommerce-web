@@ -2,8 +2,18 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { clearCart, useCartCount, useCartQuantity, useCartStore } from './cart';
 
-const mouse = { productId: 'SKU-001', name: 'Wireless Mouse', available: 10 };
-const monitor = { productId: 'SKU-004', name: '27-inch Monitor', available: 5 };
+const mouse = {
+  productId: 'SKU-001',
+  name: 'Wireless Mouse',
+  available: 10,
+  unitPrice: { amount: 24.99, currency: 'EUR' },
+};
+const monitor = {
+  productId: 'SKU-004',
+  name: '27-inch Monitor',
+  available: 5,
+  unitPrice: { amount: 229, currency: 'EUR' },
+};
 
 afterEach(() => {
   clearCart();
@@ -117,5 +127,138 @@ describe('cart store', () => {
     useCartStore.getState().add(mouse, 1);
     expect(window.localStorage.length).toBe(0);
     expect(window.sessionStorage.length).toBe(0);
+  });
+
+  describe('owner', () => {
+    it('should_keep_a_visitor_cart_when_a_customer_signs_in', () => {
+      useCartStore.getState().add(mouse, 2);
+      expect(useCartStore.getState().owner).toBeNull();
+      useCartStore.getState().claim('user-fake-1');
+      expect(useCartStore.getState().owner).toBe('user-fake-1');
+      expect(useCartStore.getState().lines).toEqual([{ ...mouse, quantity: 2 }]);
+    });
+
+    it('should_keep_the_cart_when_the_same_customer_signs_in_again', () => {
+      const { add, claim } = useCartStore.getState();
+      claim('user-fake-1');
+      add(mouse, 1);
+      add(monitor, 3);
+      const lines = useCartStore.getState().lines;
+      claim('user-fake-1');
+      expect(useCartStore.getState().lines).toBe(lines);
+      expect(useCartStore.getState().owner).toBe('user-fake-1');
+    });
+
+    it('should_clear_the_cart_when_another_customer_signs_in', () => {
+      const { add, claim } = useCartStore.getState();
+      claim('user-fake-1');
+      const result = add(mouse, 1);
+      claim('user-fake-2');
+      expect(useCartStore.getState().lines).toEqual([]);
+      expect(useCartStore.getState().lastAdd).toBeNull();
+      expect(useCartStore.getState().owner).toBe('user-fake-2');
+      if (result.status === 'added') useCartStore.getState().undo(result.token);
+      expect(useCartStore.getState().lines).toEqual([]);
+    });
+
+    it('should_forget_the_owner_when_cleared', () => {
+      useCartStore.getState().claim('user-fake-1');
+      useCartStore.getState().add(mouse, 1);
+      clearCart();
+      expect(useCartStore.getState().owner).toBeNull();
+      expect(useCartStore.getState().lines).toEqual([]);
+    });
+  });
+});
+
+describe('cart store empty', () => {
+  it('should_empty_the_lines_and_keep_the_owner', () => {
+    useCartStore.getState().claim('user-fake-1');
+    useCartStore.getState().add(mouse, 2);
+    useCartStore.getState().empty();
+    expect(useCartStore.getState()).toMatchObject({
+      lines: [],
+      lastAdd: null,
+      owner: 'user-fake-1',
+    });
+  });
+});
+
+describe('cart store applyStock', () => {
+  it('should_lower_a_quantity_above_the_stock_and_return_the_change', () => {
+    useCartStore.getState().add(mouse, 8);
+    const changes = useCartStore.getState().applyStock([
+      {
+        productId: 'SKU-001',
+        kind: 'found',
+        product: {
+          name: 'Wireless Mouse',
+          availableQuantity: 3,
+          unitPrice: { amount: 24.99, currency: 'EUR' },
+        },
+      },
+    ]);
+    expect(changes).toEqual([
+      { kind: 'quantityLowered', productId: 'SKU-001', name: 'Wireless Mouse', from: 8, to: 3 },
+    ]);
+    expect(useCartStore.getState().lines).toEqual([{ ...mouse, available: 3, quantity: 3 }]);
+    expect(useCartStore.getState().lastAdd).toBeNull();
+  });
+
+  it('should_keep_the_lines_and_the_undo_when_nothing_changed', () => {
+    useCartStore.getState().add(mouse, 2);
+    const before = useCartStore.getState();
+    const changes = before.applyStock([
+      {
+        productId: 'SKU-001',
+        kind: 'found',
+        product: {
+          name: 'Wireless Mouse',
+          availableQuantity: 10,
+          unitPrice: { amount: 24.99, currency: 'EUR' },
+        },
+      },
+    ]);
+    expect(changes).toEqual([]);
+    expect(useCartStore.getState().lines).toBe(before.lines);
+    expect(useCartStore.getState().lastAdd).toBe(before.lastAdd);
+  });
+
+  it('should_never_store_a_vanished_products_state', () => {
+    useCartStore.getState().add(monitor, 4);
+    const before = useCartStore.getState().lines;
+    expect(useCartStore.getState().applyStock([{ productId: 'SKU-004', kind: 'gone' }])).toEqual(
+      [],
+    );
+    expect(useCartStore.getState().lines).toBe(before);
+  });
+
+  it('should_keep_every_quantity_within_one_and_the_known_stock', () => {
+    useCartStore.getState().add(mouse, 9);
+    useCartStore.getState().add(monitor, 5);
+    useCartStore.getState().applyStock([
+      {
+        productId: 'SKU-001',
+        kind: 'found',
+        product: {
+          name: 'Wireless Mouse',
+          availableQuantity: 1,
+          unitPrice: { amount: 24.99, currency: 'EUR' },
+        },
+      },
+      {
+        productId: 'SKU-004',
+        kind: 'found',
+        product: {
+          name: '27-inch Monitor',
+          availableQuantity: 0,
+          unitPrice: { amount: 229, currency: 'EUR' },
+        },
+      },
+    ]);
+    for (const line of useCartStore.getState().lines) {
+      expect(line.quantity).toBeGreaterThanOrEqual(1);
+      expect(line.quantity).toBeLessThanOrEqual(line.available);
+    }
   });
 });

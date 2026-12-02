@@ -29,6 +29,12 @@ function styleOf(state: StockState): StockStyle {
         classes: 'bg-bone text-ink-soft border border-line',
         icon: <CrossIcon className="size-4" />,
       };
+    case 'gone':
+      return {
+        word: 'No longer available',
+        classes: 'bg-bone text-ink-soft border border-line',
+        icon: <CrossIcon className="size-4" />,
+      };
     case 'unknown':
       return {
         word: 'Availability unknown',
@@ -45,7 +51,8 @@ export interface StockBadgeProps {
 
 /**
  * A product's availability as colour + icon + word (principle VI): in stock (spruce, check), low
- * (amber, alert, "Only N left"), sold out (neutral, cross) and unknown (neutral, info). Same size
+ * (amber, alert, "Only N left"), sold out and no longer available (neutral, cross), and unknown
+ * (neutral, info). Same size
  * as `StatusBadge`.
  */
 export function StockBadge({ state, className }: StockBadgeProps) {

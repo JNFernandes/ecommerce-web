@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useUiStore } from './ui';
 
 afterEach(() => {
-  useUiStore.setState({ assistantOpen: false, toasts: [], signInNotice: null });
+  useUiStore.setState({
+    assistantOpen: false,
+    toasts: [],
+    signInNotice: null,
+    checkoutNotice: null,
+  });
 });
 
 describe('ui store', () => {
@@ -72,6 +77,25 @@ describe('sign-in notice', () => {
 
   it('should_never_write_the_notice_to_browser_storage', () => {
     useUiStore.getState().setSignInNotice({ kind: 'accountReady', email: 'customer@example.test' });
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
+  });
+});
+
+describe('checkout notice', () => {
+  it('should_start_without_a_checkout_notice', () => {
+    expect(useUiStore.getState().checkoutNotice).toBeNull();
+  });
+
+  it('should_hold_the_unconfirmed_notice_until_cleared', () => {
+    useUiStore.getState().setCheckoutNotice({ kind: 'unconfirmed' });
+    expect(useUiStore.getState().checkoutNotice).toEqual({ kind: 'unconfirmed' });
+    useUiStore.getState().clearCheckoutNotice();
+    expect(useUiStore.getState().checkoutNotice).toBeNull();
+  });
+
+  it('should_never_write_the_checkout_notice_to_browser_storage', () => {
+    useUiStore.getState().setCheckoutNotice({ kind: 'unconfirmed' });
     expect(window.localStorage.length).toBe(0);
     expect(window.sessionStorage.length).toBe(0);
   });

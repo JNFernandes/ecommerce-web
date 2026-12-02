@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { cn } from '@/shared/lib/cn';
 
 export interface EmptyStateProps {
@@ -9,6 +9,11 @@ export interface EmptyStateProps {
   /** The next action, usually a button or a link. */
   readonly action?: ReactNode;
   readonly headingLevel?: 2 | 3;
+  /**
+   * When set, the heading can take focus programmatically (`tabIndex={-1}`), e.g. after the last
+   * item of a list was removed.
+   */
+  readonly headingRef?: Ref<HTMLHeadingElement>;
   readonly className?: string;
 }
 
@@ -18,6 +23,7 @@ export function EmptyState({
   description,
   action,
   headingLevel = 2,
+  headingRef,
   className,
 }: EmptyStateProps) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
@@ -28,7 +34,13 @@ export function EmptyState({
         className,
       )}
     >
-      <Heading className="text-lg font-semibold text-ink">{title}</Heading>
+      <Heading
+        ref={headingRef}
+        tabIndex={headingRef ? -1 : undefined}
+        className="text-lg font-semibold text-ink"
+      >
+        {title}
+      </Heading>
       <div className="max-w-prose text-base text-ink-soft">{description}</div>
       {action ? <div className="mt-1">{action}</div> : null}
     </section>

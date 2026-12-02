@@ -67,6 +67,7 @@ export function StyleguidePage() {
   const [quantity, setQuantity] = useState(2);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [checked, setChecked] = useState(true);
+  const [showDismissible, setShowDismissible] = useState(true);
 
   return (
     <div className="flex flex-col gap-10">
@@ -146,6 +147,18 @@ export function StyleguidePage() {
           </div>
           <QuantityStepper label="Quantity" value={quantity} onChange={setQuantity} max={5} />
           <QuantityStepper label="Disabled quantity" value={1} onChange={noop} disabled />
+          <div className="flex flex-col gap-2">
+            <QuantityStepper
+              label="Described quantity"
+              value={3}
+              onChange={noop}
+              max={3}
+              describedBy="styleguide-stepper-stock"
+            />
+            <p id="styleguide-stepper-stock" className="self-start">
+              <StockBadge state={{ kind: 'low', count: 3 }} />
+            </p>
+          </div>
         </div>
       </Section>
 
@@ -164,6 +177,7 @@ export function StyleguidePage() {
           <StockBadge state={{ kind: 'low', count: 3 }} />
           <StockBadge state={{ kind: 'soldOut' }} />
           <StockBadge state={{ kind: 'unknown' }} />
+          <StockBadge state={{ kind: 'gone' }} />
         </Row>
       </Section>
 
@@ -297,6 +311,24 @@ export function StyleguidePage() {
             Check them and try again.
           </Alert>
           <Alert tone="info" title="Your session ended. Sign in to continue." />
+          {showDismissible ? (
+            <Alert
+              tone="info"
+              title="Only 3 of Wireless Mouse left, so we lowered your quantity from 5."
+              onDismiss={() => {
+                setShowDismissible(false);
+              }}
+            />
+          ) : (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowDismissible(true);
+              }}
+            >
+              Show the dismissible alert again
+            </Button>
+          )}
           <Alert tone="danger" title="An account may already exist for this email.">
             <a href="/sign-in" className="font-semibold text-spruce underline">
               Sign in

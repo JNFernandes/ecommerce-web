@@ -4,6 +4,7 @@ import { canAdd, stockStateOf } from '@/shared/lib/stock';
 import { Button } from '@/shared/ui/Button';
 import { ProductPlate } from '@/shared/ui/ProductPlate';
 import { StockBadge } from '@/shared/ui/StockBadge';
+import { ProductPrice } from './ProductPrice';
 
 /** Router state carried on product links, so the detail page can return to the same Shop view. */
 export interface ProductLinkState {
@@ -17,7 +18,7 @@ export interface ProductCardProps {
   readonly onAdd: (product: Product) => void;
 }
 
-/** One product in the Shop grid: plate, SKU, name link, stock badge and Add to cart. No price. */
+/** One product in the Shop grid: plate, SKU, name link, price, stock badge and Add to cart. */
 export function ProductCard({ product, linkState, onAdd }: ProductCardProps) {
   const stock = stockStateOf(product.availableQuantity);
   const addable = canAdd(stock);
@@ -35,6 +36,7 @@ export function ProductCard({ product, linkState, onAdd }: ProductCardProps) {
             {product.name}
           </Link>
         </h2>
+        <ProductPrice product={product} />
         <StockBadge state={stock} className="self-start" />
         <Button
           className="mt-auto min-h-11 w-full"

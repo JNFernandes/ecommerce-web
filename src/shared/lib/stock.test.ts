@@ -21,6 +21,10 @@ describe('stockStateOf', () => {
     },
   );
 
+  it.each([-1, 0, 1, 5, 6, 2.5, Number.NaN])('should_never_derive_gone_from_%s', (quantity) => {
+    expect(stockStateOf(quantity).kind).not.toBe('gone');
+  });
+
   it('should_use_5_as_the_low_stock_threshold', () => {
     expect(LOW_STOCK_THRESHOLD).toBe(5);
   });
@@ -32,6 +36,7 @@ describe('canAdd', () => {
     [{ kind: 'low', count: 2 }, true],
     [{ kind: 'soldOut' }, false],
     [{ kind: 'unknown' }, false],
+    [{ kind: 'gone' }, false],
   ])('should_allow_adding_for_%j_only_when_available', (state, expected) => {
     expect(canAdd(state)).toBe(expected);
   });
