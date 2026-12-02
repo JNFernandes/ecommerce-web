@@ -102,7 +102,7 @@ export function buildRoutes({ loadStyleguide }: RouteOptions = {}): RouteObject[
           path: 'notifications',
           ErrorBoundary: RouteError,
           lazy: async () => ({
-            Component: (await import('@/features/notifications')).NotificationsPage,
+            Component: (await import('@/features/notifications/pages')).NotificationsPage,
           }),
         },
         {
