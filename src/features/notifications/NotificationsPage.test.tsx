@@ -210,4 +210,57 @@ describe('NotificationsPage', () => {
       expect(screen.getByText('Badge: 0')).toBeInTheDocument();
     });
   });
+
+  describe('filter (US5)', () => {
+    it('should_offer_all_and_order_updates_as_tabs_with_one_tab_stop', async () => {
+      const user = userEvent.setup();
+      serve(everyType());
+      const { container } = renderPage();
+      await screen.findByText('Showing 8 of 8');
+      const tablist = screen.getByRole('tablist', { name: 'Show' });
+      const all = within(tablist).getByRole('tab', { name: 'All' });
+      const orders = within(tablist).getByRole('tab', { name: 'Order updates' });
+      expect(all).toHaveAttribute('aria-selected', 'true');
+      expect(all).toHaveAttribute('tabindex', '0');
+      expect(orders).toHaveAttribute('tabindex', '-1');
+      all.focus();
+      await user.keyboard('{ArrowRight}');
+      expect(orders).toHaveFocus();
+      expect(orders).toHaveAttribute('aria-selected', 'true');
+      const list = screen.getByRole('list');
+      expect(within(list).getAllByRole('listitem')).toHaveLength(5);
+      for (const hidden of ['Payment refunded', 'Cancellation explained', 'Update']) {
+        expect(within(list).queryByRole('link', { name: hidden })).not.toBeInTheDocument();
+      }
+      expect(screen.getByText('Showing 8 of 8')).toBeInTheDocument();
+      await expectNoA11yViolations(container);
+    });
+
+    it('should_keep_the_filter_from_the_url', async () => {
+      serve(everyType());
+      renderWithRouter(<NotificationsPage />, '/notifications?filter=orders');
+      const list = await screen.findByRole('list');
+      expect(within(list).getAllByRole('listitem')).toHaveLength(5);
+      expect(screen.getByRole('tab', { name: 'Order updates' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+    });
+
+    it('should_show_the_filtered_empty_state_and_switch_back_to_all', async () => {
+      const user = userEvent.setup();
+      serve([notificationFixture({ type: 'PAYMENT_REFUNDED' })]);
+      const { container } = renderWithRouter(<NotificationsPage />, '/notifications?filter=orders');
+      expect(
+        await screen.findByRole('heading', {
+          name: 'No order updates in the notifications loaded so far.',
+        }),
+      ).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+      await expectNoA11yViolations(container);
+      await user.click(screen.getByRole('button', { name: 'Show all notifications' }));
+      expect(await screen.findByRole('link', { name: /Payment refunded/ })).toBeVisible();
+      expect(screen.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
+    });
+  });
 });

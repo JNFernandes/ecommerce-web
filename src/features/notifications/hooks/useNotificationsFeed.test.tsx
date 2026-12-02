@@ -1,4 +1,7 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '@/shared/lib/logger';
 import { getSeenMarker, markFeedSeen, resetSeenMarker } from '@/shared/store/notificationsSeen';
@@ -12,7 +15,7 @@ import {
   type NotificationFixture,
 } from '@/shared/test/handlers/notifications';
 import { FOREIGN_CUSTOMER_ID, OWN_CUSTOMER_ID } from '@/shared/test/handlers/orders';
-import { createTestQueryClient, queryWrapper } from '@/shared/test/render';
+import { createTestQueryClient } from '@/shared/test/render';
 import { server } from '@/shared/test/server';
 import {
   resetSession,
@@ -31,8 +34,15 @@ function serve(fixtures: readonly NotificationFixture[], options?: { scoped?: bo
   return feed;
 }
 
-function renderFeed(client = createTestQueryClient()) {
-  const view = renderHook(() => useNotificationsFeed(), { wrapper: queryWrapper(client) });
+function renderFeed(client = createTestQueryClient(), path = '/notifications') {
+  function Wrapper({ children }: { readonly children: ReactNode }) {
+    return (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
+      </QueryClientProvider>
+    );
+  }
+  const view = renderHook(() => useNotificationsFeed(), { wrapper: Wrapper });
   return { ...view, client };
 }
 
@@ -316,6 +326,70 @@ describe('useNotificationsFeed', () => {
       });
       expect(new Set(result.current.rows.map((row) => row.id)).size).toBe(26);
       expect(result.current.hasMore).toBe(false);
+    });
+  });
+
+  describe('filtered to order updates (US-05 US5)', () => {
+    const ORDER_WORDS = ['Order received', 'Order confirmed', 'Order cancelled'];
+
+    it('should_keep_only_order_updates_and_count_every_loaded_row', async () => {
+      const feed = serve(everyType());
+      const { result } = renderFeed(undefined, '/notifications?filter=orders');
+      await untilState(result, 'success');
+      expect(result.current.filter).toBe('orders');
+      expect(result.current.rows.map((row) => row.word)).toEqual([
+        'Order received',
+        'Order confirmed',
+        'Order cancelled',
+        'Order cancelled',
+        'Order cancelled',
+      ]);
+      expect(result.current.loadedCount).toBe(8);
+      expect(result.current.total).toBe(8);
+      for (const request of feed.requests) {
+        expect(new URL(request.url).searchParams.has('type')).toBe(false);
+      }
+    });
+
+    it('should_switch_between_all_and_order_updates', async () => {
+      serve(everyType());
+      const { result } = renderFeed();
+      await untilState(result, 'success');
+      expect(result.current.filter).toBe('all');
+      expect(result.current.rows).toHaveLength(8);
+      act(() => {
+        result.current.setFilter('orders');
+      });
+      expect(result.current.rows.every((row) => ORDER_WORDS.includes(row.word))).toBe(true);
+      act(() => {
+        result.current.setFilter('all');
+      });
+      expect(result.current.rows).toHaveLength(8);
+    });
+
+    it('should_be_filtered_empty_and_still_load_more', async () => {
+      const refunds = Array.from({ length: 20 }, (_, index) =>
+        notificationFixture({ type: 'PAYMENT_REFUNDED', createdAt: minutesBefore(index) }),
+      );
+      const older = notificationFixture({ type: 'ORDER_CONFIRMED', createdAt: minutesBefore(30) });
+      const feed = serve([...refunds, older]);
+      const { result } = renderFeed(undefined, '/notifications?filter=orders');
+      await untilState(result, 'filteredEmpty');
+      expect(result.current.rows).toHaveLength(0);
+      expect(result.current.hasMore).toBe(true);
+      act(() => {
+        result.current.loadMore();
+      });
+      await untilState(result, 'success');
+      expect(result.current.rows.map((row) => row.id)).toEqual([older.id]);
+      expect(result.current.loadedCount).toBe(21);
+      expect(feed.requests).toHaveLength(2);
+    });
+
+    it('should_stay_empty_rather_than_filtered_empty_without_notifications', async () => {
+      serve([]);
+      const { result } = renderFeed(undefined, '/notifications?filter=orders');
+      await untilState(result, 'empty');
     });
   });
 });

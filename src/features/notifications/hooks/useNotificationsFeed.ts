@@ -14,6 +14,7 @@ import {
 import {
   dedupeNotifications,
   isNewNotification,
+  isOrderUpdate,
   kindWord,
   newNotificationsMessage,
   notificationKind,
@@ -21,9 +22,11 @@ import {
 } from '@/shared/lib/notifications';
 import { getSeenMarker, markFeedSeen } from '@/shared/store/notificationsSeen';
 import { useSession } from '@/shared/store/session';
+import type { FeedFilter } from '../lib/feedFilter';
 import { mergeHead } from '../lib/mergeHead';
 import { asApiError, logReadFailure } from '../lib/readFailure';
 import { HEAD_LIMIT, headQuery, notificationsKeys } from '../notificationsKeys';
+import { useFeedFilter } from './useFeedFilter';
 
 /** One feed entry (data-model "NotificationRow"): only what the screens show. */
 export interface NotificationRow {
@@ -44,9 +47,9 @@ export type FeedState =
 
 export interface UseNotificationsFeedResult {
   readonly state: FeedState;
-  /** The customer's own notifications, newest first, each once. */
+  /** The customer's own notifications, newest first, each once, after the filter. */
   readonly rows: readonly NotificationRow[];
-  /** Distinct own rows loaded so far ("Showing X of …"). */
+  /** Distinct own rows loaded so far, whatever the filter ("Showing X of …"). */
   readonly loadedCount: number;
   /** The platform's latest `total` ("… of Y"). */
   readonly total: number;
@@ -63,6 +66,9 @@ export interface UseNotificationsFeedResult {
   readonly announcement: string;
   /** After "Load more": the first row that page added (the focus target), else `null`. */
   readonly firstNewRowId: string | null;
+  /** All, or order updates only (`?filter=orders`), applied to the loaded rows (A-22). */
+  readonly filter: FeedFilter;
+  readonly setFilter: (filter: FeedFilter) => void;
 }
 
 /** Every item received so far, before scoping: the next page's offset (research R6). */
@@ -91,7 +97,8 @@ const NO_ITEMS: readonly NotificationItem[] = [];
  * Rows are the customer's own items, each once. When the feed first has data in a visit it notes
  * which rows are new by the session's seen marker, keeps those "New" markers for the visit, and
  * marks everything shown as seen, which clears the badge. Without a customer account nothing is
- * sent.
+ * sent. The "Order updates" filter (`?filter=orders`) keeps received, confirmed and cancelled rows
+ * of what is loaded; `type` is never sent.
  */
 export function useNotificationsFeed(): UseNotificationsFeedResult {
   const client = useQueryClient();
@@ -174,9 +181,15 @@ export function useNotificationsFeed(): UseNotificationsFeedResult {
     if (visitNewIds !== null && ownerId !== null && items.length > 0) markFeedSeen(ownerId, items);
   }, [items, ownerId, visitNewIds]);
 
-  const rows = useMemo(
+  const allRows = useMemo(
     () => items.map((item) => toRow(item, visitNewIds?.has(item.id) ?? false)),
     [items, visitNewIds],
+  );
+  // The filter is applied in the browser: Notifications filters by one type only (A-22).
+  const { filter, setFilter } = useFeedFilter();
+  const rows = useMemo(
+    () => (filter === 'orders' ? allRows.filter((row) => isOrderUpdate(row.kind)) : allRows),
+    [allRows, filter],
   );
 
   useEffect(() => {
@@ -203,14 +216,16 @@ export function useNotificationsFeed(): UseNotificationsFeedResult {
 
   let state: FeedState;
   if (customerId === null) state = 'noCustomer';
-  else if (data) state = rows.length > 0 ? 'success' : 'empty';
-  else if (error) state = error.messageKey === 'forbidden' ? 'forbidden' : 'error';
+  else if (data) {
+    if (allRows.length === 0) state = 'empty';
+    else state = rows.length > 0 ? 'success' : 'filteredEmpty';
+  } else if (error) state = error.messageKey === 'forbidden' ? 'forbidden' : 'error';
   else state = 'loading';
 
   return {
     state,
     rows,
-    loadedCount: rows.length,
+    loadedCount: allRows.length,
     total,
     hasMore: data ? query.hasNextPage : false,
     isLoadingMore: query.isFetchingNextPage,
@@ -221,5 +236,7 @@ export function useNotificationsFeed(): UseNotificationsFeedResult {
     retry,
     announcement,
     firstNewRowId,
+    filter,
+    setFilter,
   };
 }

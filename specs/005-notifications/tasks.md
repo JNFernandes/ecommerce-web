@@ -246,17 +246,17 @@ loaded matches.
 
 ### Tests for User Story 5
 
-- [ ] T062 [P] [US5] Write `src/features/notifications/lib/feedFilter.test.ts`: `parseFilter` → `'orders'` for `?filter=orders`, `'all'` when absent, for any other value and for repeated params
-- [ ] T063 [P] [US5] Write `src/features/notifications/hooks/useFeedFilter.test.tsx`: reads the filter from the URL; `setFilter('orders')` pushes `?filter=orders`, `setFilter('all')` removes the param; an invalid value is replaced with All via `replace` (no history entry)
-- [ ] T064 [P] [US5] Extend `src/features/notifications/components/NotificationsEmpty.test.tsx` with the filtered variant: "No order updates in the notifications loaded so far.", **Load more** only when more exist, "Show all notifications" switches to All; axe passes
-- [ ] T065 [P] [US5] Extend `src/features/notifications/hooks/useNotificationsFeed.test.tsx` and `src/features/notifications/NotificationsPage.test.tsx`: Tabs "Show" with All / Order updates (one tab stop, arrow keys); Order updates shows only received, confirmed, cancelled entries; refunds, explanations and unknown types hidden; no `type` query parameter is ever sent (recorded requests); `filteredEmpty` when the loaded rows have no order update, Load more still pages; reload with `?filter=orders` keeps the filter; "Showing X of Y" keeps counting all loaded rows
+- [x] T062 [P] [US5] Write `src/features/notifications/lib/feedFilter.test.ts`: `parseFilter` → `'orders'` for `?filter=orders`, `'all'` when absent, for any other value and for repeated params
+- [x] T063 [P] [US5] Write `src/features/notifications/hooks/useFeedFilter.test.tsx`: reads the filter from the URL; `setFilter('orders')` pushes `?filter=orders`, `setFilter('all')` removes the param; an invalid value is replaced with All via `replace` (no history entry)
+- [x] T064 [P] [US5] Extend `src/features/notifications/components/NotificationsEmpty.test.tsx` with the filtered variant: "No order updates in the notifications loaded so far.", **Load more** only when more exist, "Show all notifications" switches to All; axe passes
+- [x] T065 [P] [US5] Extend `src/features/notifications/hooks/useNotificationsFeed.test.tsx` and `src/features/notifications/NotificationsPage.test.tsx`: Tabs "Show" with All / Order updates (one tab stop, arrow keys); Order updates shows only received, confirmed, cancelled entries; refunds, explanations and unknown types hidden; no `type` query parameter is ever sent (recorded requests); `filteredEmpty` when the loaded rows have no order update, Load more still pages; reload with `?filter=orders` keeps the filter; "Showing X of Y" keeps counting all loaded rows
 
 ### Implementation for User Story 5
 
-- [ ] T066 [P] [US5] Create `src/features/notifications/lib/feedFilter.ts` per T062
-- [ ] T067 [US5] Create `src/features/notifications/hooks/useFeedFilter.ts` per T063 (`useSearchParams`, `parseFilter`)
-- [ ] T068 [US5] Apply the filter in `src/features/notifications/hooks/useNotificationsFeed.ts` (`isOrderUpdate` on loaded rows, `filteredEmpty` state, `filter`/`setFilter` from `useFeedFilter`) per T065
-- [ ] T069 [US5] Add the filtered variant to `src/features/notifications/components/NotificationsEmpty.tsx` (T064) and the `Tabs` "Show" (All / Order updates) plus the filtered-empty view to `src/features/notifications/NotificationsPage.tsx` (T065)
+- [x] T066 [P] [US5] Create `src/features/notifications/lib/feedFilter.ts` per T062
+- [x] T067 [US5] Create `src/features/notifications/hooks/useFeedFilter.ts` per T063 (`useSearchParams`, `parseFilter`)
+- [x] T068 [US5] Apply the filter in `src/features/notifications/hooks/useNotificationsFeed.ts` (`isOrderUpdate` on loaded rows, `filteredEmpty` state, `filter`/`setFilter` from `useFeedFilter`) per T065
+- [x] T069 [US5] Add the filtered variant to `src/features/notifications/components/NotificationsEmpty.tsx` (T064) and the `Tabs` "Show" (All / Order updates) plus the filtered-empty view to `src/features/notifications/NotificationsPage.tsx` (T065)
 
 **Checkpoint**: All five stories work independently.
 

@@ -2,12 +2,21 @@ import type { ApiError } from '@/shared/api/errors';
 import { ErrorState } from '@/shared/ui/ErrorState';
 import { NoAccessState } from '@/shared/ui/NoAccessState';
 import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
+import { tabIdOf } from '@/shared/ui/tabIds';
+import { Tabs, type TabItem } from '@/shared/ui/Tabs';
 import { NotificationList } from './components/NotificationList';
 import { NotificationsEmpty } from './components/NotificationsEmpty';
 import {
   useNotificationsFeed,
   type UseNotificationsFeedResult,
 } from './hooks/useNotificationsFeed';
+
+const PANEL_ID = 'notifications-panel';
+
+const FILTER_TABS: readonly TabItem[] = [
+  { id: 'all', label: 'All' },
+  { id: 'orders', label: 'Order updates' },
+];
 
 /** A short cause for the error state, in plain words (never a raw code). */
 function errorCause(error: ApiError | null): string {
@@ -18,7 +27,7 @@ function errorCause(error: ApiError | null): string {
 
 /**
  * `/notifications` (contracts/ui.md "Feed"): the signed-in customer's own notifications, newest
- * first, with "New" markers and "Load more", in every state: loading (skeletons after 300 ms),
+ * first, with "New" markers, the "Show" tabs (All / Order updates) and "Load more", in every state: loading (skeletons after 300 ms),
  * empty, no customer account, no access, error with Retry and success. Arrivals are announced in
  * the page's polite status region.
  */
@@ -30,10 +39,28 @@ export function NotificationsPage() {
       <h1 tabIndex={-1} className="text-2xl font-semibold text-ink">
         Notifications
       </h1>
+      {feed.state === 'noCustomer' || feed.state === 'forbidden' ? null : (
+        <Tabs
+          label="Show"
+          tabs={FILTER_TABS}
+          selected={feed.filter}
+          onSelect={(id) => {
+            feed.setFilter(id === 'orders' ? 'orders' : 'all');
+          }}
+          panelId={PANEL_ID}
+        />
+      )}
       <p role="status" data-live="notifications" className="sr-only">
         {feed.announcement}
       </p>
-      <FeedContent feed={feed} />
+      <div
+        role="tabpanel"
+        id={PANEL_ID}
+        aria-labelledby={tabIdOf(PANEL_ID, feed.filter)}
+        className="min-w-0"
+      >
+        <FeedContent feed={feed} />
+      </div>
     </section>
   );
 }
@@ -73,8 +100,19 @@ function FeedContent({ feed }: { readonly feed: UseNotificationsFeedResult }) {
         />
       );
     case 'empty':
-    case 'filteredEmpty':
       return <NotificationsEmpty />;
+    case 'filteredEmpty':
+      return (
+        <NotificationsEmpty
+          variant="filtered"
+          hasMore={feed.hasMore}
+          isLoadingMore={feed.isLoadingMore}
+          onLoadMore={feed.moreError ? feed.retryMore : feed.loadMore}
+          onShowAll={() => {
+            feed.setFilter('all');
+          }}
+        />
+      );
     case 'success':
       return (
         <NotificationList
