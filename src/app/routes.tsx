@@ -106,6 +106,13 @@ export function buildRoutes({ loadStyleguide }: RouteOptions = {}): RouteObject[
           }),
         },
         {
+          path: 'notifications/:notificationId',
+          ErrorBoundary: RouteError,
+          lazy: async () => ({
+            Component: (await import('@/features/notifications/pages')).NotificationDetailPage,
+          }),
+        },
+        {
           element: <RequireRole role="ADMIN" />,
           ErrorBoundary: RouteError,
           children: [

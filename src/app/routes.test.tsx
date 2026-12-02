@@ -13,6 +13,10 @@ import { expectNoA11yViolations } from '@/shared/test/axe';
 import { identityHandlers } from '@/shared/test/handlers/identity';
 import { inventoryHandlers } from '@/shared/test/handlers/inventory';
 import {
+  notificationDetailHandlers,
+  notificationFixture,
+} from '@/shared/test/handlers/notifications';
+import {
   orderDetailHandlers,
   orderIds,
   orderQueryHandlers,
@@ -241,6 +245,34 @@ describe('route protection', () => {
         await screen.findByRole('heading', { level: 1, name: 'Order BBBBBBBB' }),
       ).toBeInTheDocument();
       expect(await screen.findByText('USB-C Hub')).toBeInTheDocument();
+      await expectNoA11yViolations(container);
+    });
+  });
+
+  describe('the notification detail screen', () => {
+    const item = notificationFixture({ type: 'ORDER_CONFIRMED' });
+    const path = `/notifications/${item.id}`;
+
+    it('should_send_a_signed_out_visit_through_sign_in_and_back', async () => {
+      server.use(...identityHandlers, notificationDetailHandlers.one([item]).handler);
+      setSessionNavigator(() => Promise.resolve());
+      const { router } = renderAt(path);
+      expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+      expect(locationOf(router)).toBe(`/sign-in?returnTo=${encodeURIComponent(path)}`);
+      await signInThroughTheForm();
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Order confirmed' }),
+      ).toBeInTheDocument();
+      expect(locationOf(router)).toBe(path);
+    });
+
+    it('should_show_the_notification_to_a_signed_in_customer', async () => {
+      startTestSession();
+      server.use(notificationDetailHandlers.one([item]).handler);
+      const { container } = renderAt(path);
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Order confirmed' }),
+      ).toBeInTheDocument();
       await expectNoA11yViolations(container);
     });
   });

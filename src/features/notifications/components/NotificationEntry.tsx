@@ -1,6 +1,7 @@
 import type { Ref } from 'react';
 import { Link } from 'react-router';
 import type { NotificationRow } from '../hooks/useNotificationsFeed';
+import { useOpenNotification } from '../hooks/useOpenNotification';
 import { entryLinkId } from '../lib/entryLinkId';
 import { NotificationTime } from './NotificationTime';
 import { NotificationTypeLabel } from './NotificationTypeLabel';
@@ -15,9 +16,11 @@ export interface NotificationEntryProps {
  * One notification in the feed (contracts/ui.md "Entry"): the heading is the link to the detail,
  * with a "New" pill (a word, never colour alone) that is part of its name; the message shortened
  * to two lines, as text; when it happened; and "View order" when there is an order, described by
- * the heading so each one is distinguishable.
+ * the heading so each one is distinguishable. A plain click opens the detail so that Back returns
+ * focus to this entry; the `href` stays for opening in a new tab.
  */
 export function NotificationEntry({ row, linkRef }: NotificationEntryProps) {
+  const open = useOpenNotification();
   const linkId = entryLinkId(row.id);
   const headingId = `${linkId}-heading`;
   return (
@@ -27,6 +30,17 @@ export function NotificationEntry({ row, linkRef }: NotificationEntryProps) {
           ref={linkRef}
           id={linkId}
           to={`/notifications/${encodeURIComponent(row.id)}`}
+          onClick={(event) => {
+            const plain =
+              event.button === 0 &&
+              !event.metaKey &&
+              !event.ctrlKey &&
+              !event.shiftKey &&
+              !event.altKey;
+            if (!plain) return;
+            event.preventDefault();
+            void open(row.id);
+          }}
           // Inline parts lose their spacing in the computed name; this keeps the visible words.
           aria-label={row.isNew ? `${row.word}, new` : undefined}
           className="inline-flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-control hover:text-spruce"

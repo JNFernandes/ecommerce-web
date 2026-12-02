@@ -1,4 +1,6 @@
-import { screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { expectNoA11yViolations } from '@/shared/test/axe';
 import { renderWithRouter } from '@/shared/test/render';
@@ -85,5 +87,34 @@ describe('NotificationEntry', () => {
       'href',
       '/notifications/a%20b',
     );
+  });
+
+  it('should_open_the_detail_from_the_feed_and_note_the_entry_for_back', async () => {
+    const user = userEvent.setup();
+    function Detail() {
+      const location = useLocation();
+      return <p>Detail state: {JSON.stringify(location.state)}</p>;
+    }
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/notifications',
+          element: (
+            <ul>
+              <NotificationEntry row={row()} />
+            </ul>
+          ),
+        },
+        { path: '/notifications/:notificationId', element: <Detail /> },
+      ],
+      { initialEntries: ['/notifications?filter=orders'] },
+    );
+    render(<RouterProvider router={router} />);
+    await user.click(screen.getByRole('link', { name: 'Order confirmed' }));
+    expect(await screen.findByText('Detail state: {"fromFeed":true}')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/notifications/${ID}`);
+    await router.navigate(-1);
+    expect(router.state.location.search).toBe('?filter=orders');
+    expect(router.state.location.state).toStrictEqual({ focusTarget: `notification-${ID}` });
   });
 });

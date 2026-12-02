@@ -24,7 +24,13 @@ function Layout() {
   return (
     <>
       <nav aria-label="Main">
-        <Link to="/">Home</Link> <Link to="/other">Other</Link> <Link to="/late">Late</Link>
+        <Link to="/">Home</Link> <Link to="/other">Other</Link> <Link to="/late">Late</Link>{' '}
+        <Link to="/list" state={{ focusTarget: 'entry-2' }}>
+          List at entry 2
+        </Link>{' '}
+        <Link to="/list" state={{ focusTarget: 'entry-missing' }}>
+          List at a missing entry
+        </Link>
       </nav>
       <main>
         <Outlet />
@@ -63,6 +69,20 @@ function renderApp() {
             ),
           },
           { path: 'other', element: <h1 tabIndex={-1}>Other page</h1> },
+          {
+            path: 'list',
+            element: (
+              <>
+                <h1 tabIndex={-1}>List page</h1>
+                <a id="entry-1" href="#1">
+                  Entry 1
+                </a>
+                <a id="entry-2" href="#2">
+                  Entry 2
+                </a>
+              </>
+            ),
+          },
           {
             path: 'late',
             element: (
@@ -115,5 +135,19 @@ describe('useRouteFocus', () => {
     await user.click(input);
     await user.type(input, 'x');
     expect(input).toHaveFocus();
+  });
+
+  it('should_focus_the_element_named_by_the_focus_target_instead_of_the_heading', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getByRole('link', { name: 'List at entry 2' }));
+    expect(await screen.findByRole('link', { name: 'Entry 2' })).toHaveFocus();
+  });
+
+  it('should_fall_back_to_the_heading_when_the_focus_target_is_missing', async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getByRole('link', { name: 'List at a missing entry' }));
+    expect(await screen.findByRole('heading', { name: 'List page' })).toHaveFocus();
   });
 });
