@@ -1,0 +1,247 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { logger } from '@/shared/lib/logger';
+import { getSeenMarker, markFeedSeen, resetSeenMarker } from '@/shared/store/notificationsSeen';
+import {
+  everyType,
+  feedHandler,
+  manyNotifications,
+  minutesBefore,
+  NOTIFICATIONS_REQUEST_ID,
+  notificationFixture,
+  type NotificationFixture,
+} from '@/shared/test/handlers/notifications';
+import { FOREIGN_CUSTOMER_ID, OWN_CUSTOMER_ID } from '@/shared/test/handlers/orders';
+import { createTestQueryClient, queryWrapper } from '@/shared/test/render';
+import { server } from '@/shared/test/server';
+import {
+  resetSession,
+  startTestSession,
+  testAdminProfile,
+  testCustomerProfile,
+} from '@/shared/test/session';
+import { notificationsKeys } from '../notificationsKeys';
+import { useNotificationsFeed } from './useNotificationsFeed';
+
+const OWNER = testCustomerProfile.userId;
+
+function serve(fixtures: readonly NotificationFixture[], options?: { scoped?: boolean }) {
+  const feed = feedHandler(fixtures, options);
+  server.use(feed.handler);
+  return feed;
+}
+
+function renderFeed(client = createTestQueryClient()) {
+  const view = renderHook(() => useNotificationsFeed(), { wrapper: queryWrapper(client) });
+  return { ...view, client };
+}
+
+async function untilState(result: { current: { state: string } }, state: string) {
+  await waitFor(() => {
+    expect(result.current.state).toBe(state);
+  });
+}
+
+beforeEach(() => {
+  startTestSession();
+});
+
+afterEach(() => {
+  resetSession();
+  resetSeenMarker();
+  vi.restoreAllMocks();
+});
+
+describe('useNotificationsFeed', () => {
+  it('should_read_the_first_page_through_the_shared_head_query', async () => {
+    const feed = serve(manyNotifications(3));
+    const { result, client } = renderFeed();
+    expect(result.current.state).toBe('loading');
+    await untilState(result, 'success');
+    expect(feed.requests).toHaveLength(1);
+    const url = new URL(feed.requests[0]?.url ?? '');
+    expect(Object.fromEntries(url.searchParams)).toStrictEqual({
+      customerId: OWN_CUSTOMER_ID,
+      limit: '20',
+      offset: '0',
+    });
+    expect(client.getQueryData(notificationsKeys.head(OWN_CUSTOMER_ID))).toBeDefined();
+  });
+
+  it('should_list_own_rows_newest_first_as_view_models', async () => {
+    const fixtures = everyType();
+    serve(fixtures, { scoped: false });
+    const { result } = renderFeed();
+    await untilState(result, 'success');
+    const own = fixtures.filter((fixture) => fixture.customerId === OWN_CUSTOMER_ID);
+    expect(result.current.rows.map((row) => row.id)).toEqual(own.map((fixture) => fixture.id));
+    expect(result.current.rows.some((row) => row.message === 'Fake: foreign.')).toBe(false);
+    expect(result.current.rows[1]).toStrictEqual({
+      id: own[1]?.id,
+      kind: 'confirmed',
+      word: 'Order confirmed',
+      message: 'Fake: your order was confirmed.',
+      createdAt: own[1]?.createdAt,
+      orderId: own[1]?.orderId,
+      isNew: true,
+    });
+    expect(result.current.rows.find((row) => row.kind === 'unknown')).toMatchObject({
+      word: 'Update',
+      orderId: null,
+    });
+    expect(result.current.loadedCount).toBe(own.length);
+    expect(result.current.total).toBe(fixtures.length);
+  });
+
+  it('should_mark_every_row_new_on_the_first_visit_and_then_mark_them_seen', async () => {
+    const fixtures = manyNotifications(3);
+    serve(fixtures);
+    const { result } = renderFeed();
+    await untilState(result, 'success');
+    expect(result.current.rows.map((row) => row.isNew)).toEqual([true, true, true]);
+    await waitFor(() => {
+      expect(getSeenMarker(OWNER).watermark).toBe(fixtures[0]?.createdAt);
+    });
+    // The markers stay for the whole visit.
+    expect(result.current.rows.map((row) => row.isNew)).toEqual([true, true, true]);
+  });
+
+  it('should_mark_only_later_rows_new_on_a_later_visit', async () => {
+    const fixtures = manyNotifications(3);
+    markFeedSeen(OWNER, [fixtures[1] as NotificationFixture]);
+    serve(fixtures);
+    const { result } = renderFeed();
+    await untilState(result, 'success');
+    expect(result.current.rows.map((row) => row.isNew)).toEqual([true, false, false]);
+  });
+
+  it('should_load_more_by_items_received_without_duplicates', async () => {
+    const fixtures = manyNotifications(30);
+    const feed = serve(fixtures);
+    const { result } = renderFeed();
+    await untilState(result, 'success');
+    expect(result.current.rows).toHaveLength(20);
+    expect(result.current.hasMore).toBe(true);
+    expect(result.current.firstNewRowId).toBeNull();
+    // An arrival shifts the platform's window by one: the first item of page 2 repeats.
+    feed.push(notificationFixture({ createdAt: minutesBefore(-1) }));
+    act(() => {
+      result.current.loadMore();
+    });
+    await waitFor(() => {
+      expect(result.current.rows).toHaveLength(30);
+    });
+    expect(new URL(feed.requests[1]?.url ?? '').searchParams.get('offset')).toBe('20');
+    expect(new Set(result.current.rows.map((row) => row.id)).size).toBe(30);
+    expect(result.current.firstNewRowId).toBe(fixtures[20]?.id);
+    expect(result.current.rows.slice(20).every((row) => !row.isNew)).toBe(true);
+    // 20 + 11 items received of 31: everything is loaded.
+    expect(result.current.total).toBe(31);
+    expect(result.current.hasMore).toBe(false);
+  });
+
+  it('should_stop_offering_more_once_everything_is_loaded', async () => {
+    serve(manyNotifications(25));
+    const { result } = renderFeed();
+    await untilState(result, 'success');
+    act(() => {
+      result.current.loadMore();
+    });
+    await waitFor(() => {
+      expect(result.current.loadedCount).toBe(25);
+    });
+    expect(result.current.hasMore).toBe(false);
+    expect(result.current.total).toBe(25);
+  });
+
+  it('should_keep_the_rows_when_a_later_page_fails_and_retry_it', async () => {
+    const feed = serve(manyNotifications(25));
+    const { result } = renderFeed();
+    await untilState(result, 'success');
+    feed.answerWith(500);
+    act(() => {
+      result.current.loadMore();
+    });
+    await waitFor(() => {
+      expect(result.current.moreError).not.toBeNull();
+    });
+    expect(result.current.state).toBe('success');
+    expect(result.current.rows).toHaveLength(20);
+    feed.answerWith('ok');
+    act(() => {
+      result.current.retryMore();
+    });
+    await waitFor(() => {
+      expect(result.current.rows).toHaveLength(25);
+    });
+    expect(result.current.moreError).toBeNull();
+  });
+
+  it('should_send_nothing_without_a_customer_account', async () => {
+    resetSession();
+    startTestSession(testAdminProfile);
+    const feed = serve(manyNotifications(3));
+    const { result } = renderFeed();
+    expect(result.current.state).toBe('noCustomer');
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
+    expect(feed.requests).toHaveLength(0);
+  });
+
+  it('should_be_empty_when_only_foreign_items_arrive', async () => {
+    serve([notificationFixture({ customerId: FOREIGN_CUSTOMER_ID })], { scoped: false });
+    const { result } = renderFeed();
+    await untilState(result, 'empty');
+  });
+
+  it('should_be_empty_without_notifications', async () => {
+    serve([]);
+    const { result } = renderFeed();
+    await untilState(result, 'empty');
+    expect(result.current.hasMore).toBe(false);
+  });
+
+  it('should_be_forbidden_on_403', async () => {
+    const feed = serve([]);
+    feed.answerWith(403);
+    const { result } = renderFeed();
+    await untilState(result, 'forbidden');
+  });
+
+  // Timeouts and retried statuses are covered by the contract test; any ApiError lands here.
+  it.each([500, 'invalidBody'] as const)(
+    'should_show_the_error_state_for_%s_with_retry',
+    async (answer) => {
+      const feed = serve(manyNotifications(2));
+      feed.answerWith(answer);
+      const { result } = renderFeed();
+      await untilState(result, 'error');
+      feed.answerWith('ok');
+      act(() => {
+        result.current.retry();
+      });
+      await untilState(result, 'success');
+    },
+  );
+
+  it('should_expose_the_request_reference_of_a_failure', async () => {
+    serve([]).answerWith(500);
+    const { result } = renderFeed();
+    await untilState(result, 'error');
+    expect(result.current.error?.requestId).toBe(NOTIFICATIONS_REQUEST_ID);
+  });
+
+  it('should_log_a_failure_with_status_and_code_only', async () => {
+    const warn = vi.spyOn(logger, 'warn');
+    serve([]).answerWith(500);
+    const { result } = renderFeed();
+    await untilState(result, 'error');
+    expect(warn).toHaveBeenCalledWith('notifications read failed', {
+      read: 'feed',
+      status: 500,
+      code: 'HTTP_500',
+    });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(OWN_CUSTOMER_ID);
+  });
+});
