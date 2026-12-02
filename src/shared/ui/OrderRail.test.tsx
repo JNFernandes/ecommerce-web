@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatDateTime, formatTime } from '@/shared/lib/time';
 import { expectNoA11yViolations } from '@/shared/test/axe';
 import { OrderRail, type RailStep } from './OrderRail';
 
@@ -40,5 +41,44 @@ describe('OrderRail', () => {
   it('should_pulse_the_pending_marker_only_when_motion_is_allowed', () => {
     const { container } = render(<OrderRail label="Progress" steps={[steps[3] as RailStep]} />);
     expect(container.querySelector('.motion-safe\\:animate-ping')).not.toBeNull();
+  });
+});
+
+describe('OrderRail dates', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-02T12:00:00.000Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const at = (iso: string | null): RailStep => ({
+    id: 'step',
+    at: iso,
+    title: 'Order placed',
+    source: 'Orders',
+    state: 'done',
+  });
+
+  it('should_show_only_the_time_for_a_step_dated_today', async () => {
+    const iso = '2026-12-02T11:30:00.000Z';
+    const { container } = render(<OrderRail label="Order timeline" steps={[at(iso)]} />);
+    const time = container.querySelector('time');
+    expect(time).toHaveTextContent(formatTime(iso));
+    expect(time).toHaveAttribute('datetime', iso);
+    await expectNoA11yViolations(container);
+  });
+
+  it('should_show_the_date_and_time_for_a_step_on_another_day', () => {
+    const iso = '2026-11-25T10:00:00.000Z';
+    const { container } = render(<OrderRail label="Order timeline" steps={[at(iso)]} />);
+    expect(container.querySelector('time')).toHaveTextContent(formatDateTime(iso));
+  });
+
+  it('should_show_a_dash_for_a_step_without_a_time', () => {
+    render(<OrderRail label="Order timeline" steps={[at(null)]} />);
+    expect(screen.getByRole('listitem')).toHaveTextContent(/^—/);
   });
 });

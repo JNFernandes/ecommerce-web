@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import { cn } from '@/shared/lib/cn';
-import { formatTime } from '@/shared/lib/time';
+import { formatDateTime, formatTime, isToday } from '@/shared/lib/time';
 import { CheckIcon, CrossIcon, SquareIcon } from './icons';
 
 export type RailState = 'done' | 'failed' | 'terminal' | 'pending';
@@ -52,8 +52,9 @@ export interface OrderRailProps {
 }
 
 /**
- * The vertical timeline of an order: time, marker, title and source service per step. Each
- * marker pairs an icon with a word (screen readers get the word), never colour alone.
+ * The vertical timeline of an order: time (`HH:MM` today, date and time on other days), marker,
+ * title and source service per step. Each marker pairs an icon with a word (screen readers get
+ * the word), never colour alone.
  */
 export function OrderRail({ steps, label, className }: OrderRailProps) {
   return (
@@ -62,9 +63,15 @@ export function OrderRail({ steps, label, className }: OrderRailProps) {
         const marker = MARKERS[step.state];
         const isLast = index === steps.length - 1;
         return (
-          <li key={step.id} className="grid grid-cols-[4.5rem_2rem_1fr] gap-x-3">
+          <li key={step.id} className="grid grid-cols-[6.5rem_2rem_1fr] gap-x-3">
             <span className="pt-1 text-right text-sm text-ink-soft">
-              {step.at ? <time dateTime={step.at}>{formatTime(step.at)}</time> : '—'}
+              {step.at ? (
+                <time dateTime={step.at}>
+                  {isToday(step.at) ? formatTime(step.at) : formatDateTime(step.at)}
+                </time>
+              ) : (
+                '—'
+              )}
             </span>
             <span className="flex flex-col items-center">
               <span

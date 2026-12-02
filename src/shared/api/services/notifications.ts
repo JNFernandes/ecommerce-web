@@ -1,6 +1,9 @@
+import { z } from 'zod';
+import { apiRequest } from '../client';
+
 /**
  * ecommerce-notifications (`ecommerce-notifications/README.md`): the read-only API behind the
- * gateway at `/api/notifications`. Functions arrive with the notifications story.
+ * gateway at `/api/notifications` (specs/004-my-orders/contracts/notifications-api.md).
  */
 export const notificationsPaths = {
   list: () => '/notifications',
@@ -15,3 +18,58 @@ export const NOTIFICATION_TYPES = [
   'PAYMENT_REFUNDED',
   'ORDER_FAILURE_EXPLANATION',
 ] as const;
+
+/**
+ * One notification, keeping only what the web shows. Every other documented field (`channel`,
+ * `status`, `sourceEventId` and the explanation's advisory `suggestedAction`, `source`,
+ * `confidence`, `promptVersion`) is stripped here, so nothing downstream can show or act on it
+ * (FR-017). `type` stays free text; `message` is plain text, never HTML.
+ */
+export const notificationItemSchema = z.object({
+  id: z.string().min(1),
+  customerId: z.string().min(1),
+  orderId: z.string().nullable(),
+  type: z.string().min(1),
+  message: z.string(),
+  createdAt: z.string(),
+});
+export type NotificationItem = z.infer<typeof notificationItemSchema>;
+
+/** `200` of `GET /notifications`: newest first. */
+export const notificationsPageSchema = z.object({
+  items: z.array(notificationItemSchema).readonly(),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int(),
+  offset: z.number().int(),
+});
+export type NotificationsPage = z.infer<typeof notificationsPageSchema>;
+
+/** The documented filters of `GET /notifications`. */
+export interface NotificationFilters {
+  readonly customerId?: string | undefined;
+  readonly orderId?: string | undefined;
+  readonly type?: string | undefined;
+  readonly limit?: number | undefined;
+  readonly offset?: number | undefined;
+}
+
+/**
+ * `GET /api/notifications` with the session token: the filters URL-encoded with
+ * `URLSearchParams`, a safe and abortable read with the default timeout. A `401` runs the central
+ * handler; any other failure rejects with an `ApiError`.
+ */
+export function listNotifications(
+  filters: NotificationFilters,
+  options: { signal?: AbortSignal | undefined } = {},
+): Promise<NotificationsPage> {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(filters)) {
+    if (value !== undefined) params.set(name, String(value));
+  }
+  const query = params.toString();
+  return apiRequest(`${notificationsPaths.list()}${query ? `?${query}` : ''}`, {
+    schema: notificationsPageSchema,
+    auth: 'session',
+    signal: options.signal,
+  });
+}

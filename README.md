@@ -20,6 +20,13 @@ live order tracking, notifications and an AI assistant, and administrators an ad
 >   `POST /api/orders`, a plain message for every failure with the cart kept, blocked for
 >   non-customers), the cart kept for the same customer across a re-sign-in, and the "Order
 >   placed" screen that reads the order's status and total and polls while it is pending.
+> - **US-04 My orders:** `/orders` lists the customer's own orders newest first with All, Active,
+>   Confirmed and Cancelled tabs kept in the address and "Load more"; `/orders/{id}` shows the
+>   items with names, the total and a timeline from the documented times. Pending orders update by
+>   themselves on both pages (one polling schedule, paused while the tab is hidden, stopped with
+>   Retry on failure, ADR 0005) and each change is announced once; a cancelled order shows the
+>   assistant's labelled explanation, else the reason, else a plain message, and a refund step;
+>   "Order again" puts still-available items in the cart at current prices.
 >
 > The other features arrive with their user stories.
 

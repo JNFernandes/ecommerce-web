@@ -18,8 +18,11 @@ import { Select } from '@/shared/ui/Select';
 import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { StatusBadge } from '@/shared/ui/StatusBadge';
 import { StockBadge } from '@/shared/ui/StockBadge';
+import { tabIdOf } from '@/shared/ui/tabIds';
+import { Tabs } from '@/shared/ui/Tabs';
 import { TextField } from '@/shared/ui/TextField';
 import { Toast } from '@/shared/ui/Toast';
+import { UpdatingIndicator } from '@/shared/ui/UpdatingIndicator';
 
 const TOKENS = [
   ['bone', 'bg-bone'],
@@ -42,6 +45,18 @@ const FAR_FUTURE = '2099-01-01T10:12:00Z';
 const PAST = '2020-01-01T10:12:00Z';
 const noop = () => undefined;
 const styleguidePage = (page: number) => `/styleguide?page=${String(page)}`;
+const EXAMPLE_TABS = [
+  { id: 'all', label: 'All' },
+  { id: 'active', label: 'Active' },
+  { id: 'confirmed', label: 'Confirmed' },
+  { id: 'cancelled', label: 'Cancelled' },
+] as const;
+/** Today at a fixed time, so the "today" rail shows only `HH:MM`. */
+const todayAt = (hours: number, minutes: number, seconds = 0) => {
+  const date = new Date();
+  date.setHours(hours, minutes, seconds, 0);
+  return date.toISOString();
+};
 
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
   return (
@@ -68,6 +83,7 @@ export function StyleguidePage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [checked, setChecked] = useState(true);
   const [showDismissible, setShowDismissible] = useState(true);
+  const [tab, setTab] = useState('all');
 
   return (
     <div className="flex flex-col gap-10">
@@ -168,6 +184,30 @@ export function StyleguidePage() {
           <StatusBadge status="CONFIRMED" />
           <StatusBadge status="CANCELLED" />
           <StatusBadge status="SOMETHING_NEW" />
+        </Row>
+      </Section>
+
+      <Section title="Tabs">
+        <Tabs
+          label="Example filter"
+          tabs={EXAMPLE_TABS}
+          selected={tab}
+          onSelect={setTab}
+          panelId="styleguide-tab-panel"
+        />
+        <div
+          role="tabpanel"
+          id="styleguide-tab-panel"
+          aria-labelledby={tabIdOf('styleguide-tab-panel', tab)}
+          className="text-ink-soft"
+        >
+          Showing the {tab} panel. Arrow keys move between tabs; Home and End jump to the ends.
+        </div>
+      </Section>
+
+      <Section title="Updating indicator">
+        <Row>
+          <UpdatingIndicator />
         </Row>
       </Section>
 
@@ -431,6 +471,64 @@ export function StyleguidePage() {
                 title: 'Order cancelled',
                 source: 'Orders',
                 state: 'terminal',
+              },
+            ]}
+          />
+          <OrderRail
+            label="Pending order, placed today"
+            steps={[
+              {
+                id: 'a',
+                at: todayAt(10, 0),
+                title: 'Order placed',
+                source: 'Orders',
+                state: 'done',
+              },
+              {
+                id: 'b',
+                at: null,
+                title: 'Confirming payment and stock',
+                source: 'We are confirming payment and stock',
+                state: 'pending',
+              },
+            ]}
+          />
+          <OrderRail
+            label="Confirmed order, placed today"
+            steps={[
+              {
+                id: 'a',
+                at: todayAt(9, 0),
+                title: 'Order placed',
+                source: 'Orders',
+                state: 'done',
+              },
+              {
+                id: 'b',
+                at: todayAt(9, 0, 4),
+                title: 'Confirmed',
+                source: 'Orders',
+                state: 'done',
+              },
+            ]}
+          />
+          <OrderRail
+            label="Cancelled order with a refund, older than today"
+            steps={[
+              { id: 'a', at: PAST, title: 'Order placed', source: 'Orders', state: 'done' },
+              {
+                id: 'b',
+                at: '2020-01-01T10:12:05Z',
+                title: 'Cancelled',
+                source: 'Orders',
+                state: 'failed',
+              },
+              {
+                id: 'c',
+                at: '2020-01-01T10:12:09Z',
+                title: 'Payment refunded',
+                source: 'Payments',
+                state: 'done',
               },
             ]}
           />

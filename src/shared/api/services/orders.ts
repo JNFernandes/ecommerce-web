@@ -110,3 +110,172 @@ export async function getOrder(
 export function isMalformedOrderIdError(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'BAD_USER_INPUT';
 }
+
+// ---------------------------------------------------------------------------------------------
+// US-04 reads (specs/004-my-orders/contracts/orders-read-api.md). Ids and filters travel only as
+// GraphQL variables; statuses stay free text so an unknown value reaches the neutral badge.
+// ---------------------------------------------------------------------------------------------
+
+/** Orders per `MyOrders` page ("Load more" asks for the next twenty). */
+export const ORDERS_PAGE_SIZE = 20;
+
+/** How many pending orders one pending-watch request asks for (the documented maximum). */
+export const PENDING_WATCH_LIMIT = 100;
+
+/** The statuses a list tab can filter by. */
+export type OrderStatusFilter = (typeof ORDER_STATUSES)[number];
+
+/** One list row. `placedAt`, `totalAmount` and `items` are null until the read model fills them. */
+export const orderSummarySchema = z.object({
+  orderId: z.string().min(1),
+  customerId: z.string().min(1),
+  status: z.string().min(1),
+  placedAt: z.string().nullable(),
+  totalAmount: z.number().nullable(),
+  items: z
+    .array(z.object({ quantity: z.number().int() }))
+    .readonly()
+    .nullable(),
+});
+export type OrderSummary = z.infer<typeof orderSummarySchema>;
+
+/** One `orders` answer. */
+export const ordersPageSchema = z.object({
+  items: z.array(orderSummarySchema).readonly(),
+  totalCount: z.number().int().nonnegative(),
+  hasNextPage: z.boolean(),
+});
+export type OrdersPage = z.infer<typeof ordersPageSchema>;
+
+/** One line of an order, shown exactly as returned (never recomputed). */
+export const orderItemSchema = z.object({
+  productId: z.string().min(1),
+  quantity: z.number().int().min(1),
+  unitPrice: z.number(),
+  subtotal: z.number(),
+});
+export type OrderItem = z.infer<typeof orderItemSchema>;
+
+/** One order with its documented times, reason and items. */
+export const orderDetailSchema = orderSummarySchema.extend({
+  confirmedAt: z.string().nullable(),
+  cancelledAt: z.string().nullable(),
+  cancellationReason: z.string().nullable(),
+  items: z.array(orderItemSchema).readonly().nullable(),
+});
+export type OrderDetail = z.infer<typeof orderDetailSchema>;
+
+/** The pending watch's rows: only what is needed to see which pending orders changed. */
+export const pendingOrderRefSchema = z.object({
+  orderId: z.string().min(1),
+  customerId: z.string().min(1),
+  status: z.string().min(1),
+});
+export type PendingOrderRef = z.infer<typeof pendingOrderRefSchema>;
+
+export const MY_ORDERS_QUERY = `query MyOrders($customerId: ID, $status: OrderStatus, $limit: Int!, $offset: Int!) {
+  orders(customerId: $customerId, status: $status, limit: $limit, offset: $offset) {
+    items {
+      orderId
+      customerId
+      status
+      placedAt
+      totalAmount
+      items {
+        quantity
+      }
+    }
+    totalCount
+    hasNextPage
+  }
+}`;
+
+export const PENDING_ORDERS_QUERY = `query PendingOrders($customerId: ID, $limit: Int!) {
+  orders(customerId: $customerId, status: PENDING, limit: $limit, offset: 0) {
+    items {
+      orderId
+      customerId
+      status
+    }
+    hasNextPage
+  }
+}`;
+
+export const ORDER_DETAIL_QUERY = `query OrderDetail($orderId: ID!) {
+  order(orderId: $orderId) {
+    orderId
+    customerId
+    status
+    placedAt
+    confirmedAt
+    cancelledAt
+    cancellationReason
+    totalAmount
+    items {
+      productId
+      quantity
+      unitPrice
+      subtotal
+    }
+  }
+}`;
+
+const myOrdersDataSchema = z.object({ orders: ordersPageSchema });
+const pendingOrdersDataSchema = z.object({
+  orders: z.object({ items: z.array(pendingOrderRefSchema).readonly(), hasNextPage: z.boolean() }),
+});
+const orderDetailDataSchema = z.object({ order: orderDetailSchema.nullable() });
+
+/**
+ * One page of the customer's orders, newest first (`MyOrders`). `status` is omitted for all
+ * orders; `limit` defaults to `ORDERS_PAGE_SIZE`. A safe, abortable read.
+ */
+export async function listMyOrders(
+  args: {
+    readonly customerId: string;
+    readonly status?: OrderStatusFilter | undefined;
+    readonly offset: number;
+    readonly limit?: number;
+  },
+  options: { signal?: AbortSignal | undefined } = {},
+): Promise<OrdersPage> {
+  const variables: Record<string, unknown> = {
+    customerId: args.customerId,
+    limit: args.limit ?? ORDERS_PAGE_SIZE,
+    offset: args.offset,
+  };
+  if (args.status !== undefined) variables.status = args.status;
+  const data = await graphqlQuery(MY_ORDERS_QUERY, variables, myOrdersDataSchema, options.signal);
+  return data.orders;
+}
+
+/** The customer's pending orders (up to `PENDING_WATCH_LIMIT`), for the list's pending watch. */
+export async function listPendingOrderIds(
+  customerId: string,
+  options: { signal?: AbortSignal | undefined } = {},
+): Promise<readonly PendingOrderRef[]> {
+  const data = await graphqlQuery(
+    PENDING_ORDERS_QUERY,
+    { customerId, limit: PENDING_WATCH_LIMIT },
+    pendingOrdersDataSchema,
+    options.signal,
+  );
+  return data.orders.items;
+}
+
+/**
+ * One order with every documented field (`OrderDetail`), or `null` when it is unknown, another
+ * customer's (for a customer token) or not projected yet.
+ */
+export async function getOrderDetail(
+  orderId: string,
+  options: { signal?: AbortSignal | undefined } = {},
+): Promise<OrderDetail | null> {
+  const data = await graphqlQuery(
+    ORDER_DETAIL_QUERY,
+    { orderId },
+    orderDetailDataSchema,
+    options.signal,
+  );
+  return data.order;
+}
