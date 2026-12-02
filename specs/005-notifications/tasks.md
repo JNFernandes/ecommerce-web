@@ -224,12 +224,12 @@ notification; compare label, wording and text handling; run the US-04 order page
 
 ### Tests for User Story 4
 
-- [ ] T059 [P] [US4] Add one test to `src/features/orders/components/OrderOutcome.test.tsx`: the explained outcome renders the same label element, text classes and literal-markup handling as `AssistantExplanation` rendered alone with the same text (compare the two rendered blocks' text content and label); leave every existing assertion unchanged
+- [x] T059 [P] [US4] Add one test to `src/features/orders/components/OrderOutcome.test.tsx`: the explained outcome renders the same label element, text classes and literal-markup handling as `AssistantExplanation` rendered alone with the same text (compare the two rendered blocks' text content and label); leave every existing assertion unchanged
 
 ### Implementation for User Story 4
 
-- [ ] T060 [US4] Replace the inline explanation markup in `src/features/orders/components/OrderOutcome.tsx` with `<AssistantExplanation text={outcome.text} />` from `@/shared/ui/AssistantExplanation` (reason and plain branches unchanged)
-- [ ] T061 [US4] Run `npx vitest run src/features/orders` and `npm run e2e -- e2e/orders.spec.ts` and confirm every US-04 test passes without edits other than T059
+- [x] T060 [US4] Replace the inline explanation markup in `src/features/orders/components/OrderOutcome.tsx` with `<AssistantExplanation text={outcome.text} />` from `@/shared/ui/AssistantExplanation` (reason and plain branches unchanged)
+- [x] T061 [US4] Run `npx vitest run src/features/orders` and `npm run e2e -- e2e/orders.spec.ts` and confirm every US-04 test passes without edits other than T059
 
 **Checkpoint**: One explanation block in the app; US-04 unchanged.
 

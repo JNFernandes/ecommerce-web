@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { EXPLANATION_LABEL } from '@/shared/lib/orders';
 import { expectNoA11yViolations } from '@/shared/test/axe';
+import { AssistantExplanation } from '@/shared/ui/AssistantExplanation';
 import { OrderOutcome } from './OrderOutcome';
 
 describe('OrderOutcome', () => {
@@ -59,5 +60,22 @@ describe('OrderOutcome', () => {
   it('should_wrap_long_text_within_65_characters_per_line', () => {
     render(<OrderOutcome outcome={{ kind: 'reason', text: 'x'.repeat(500) }} />);
     expect(screen.getByText('x'.repeat(500))).toHaveClass('break-words', 'max-w-prose');
+  });
+
+  it('should_render_the_explanation_exactly_like_the_shared_assistant_block', () => {
+    const text = 'Fake <b>explanation</b>.\nSecond line.';
+    const outcome = render(
+      <OrderOutcome outcome={{ kind: 'explained', text, label: EXPLANATION_LABEL }} />,
+    );
+    const shared = render(<AssistantExplanation text={text} />);
+    const blockOf = (container: HTMLElement) =>
+      Array.from(container.querySelectorAll('p')).find(
+        (node) => node.textContent === EXPLANATION_LABEL,
+      )?.parentElement;
+    const fromOrder = blockOf(outcome.container);
+    const alone = blockOf(shared.container);
+    expect(fromOrder).toBeDefined();
+    expect(fromOrder?.outerHTML).toBe(alone?.outerHTML);
+    expect(fromOrder?.querySelector('b')).toBeNull();
   });
 });
