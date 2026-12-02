@@ -58,7 +58,7 @@ function PlacedContent({
         <>
           <Heading>We can&apos;t find this order yet</Heading>
           <p className="text-base text-ink">It may take a little longer to appear under Orders.</p>
-          <OrderLinks />
+          <OrderLinks orderId={orderId} />
         </>
       );
     case 'error':
@@ -71,7 +71,7 @@ function PlacedContent({
             requestId={view.error?.requestId}
             onRetry={view.retry}
           />
-          <OrderLinks />
+          <OrderLinks orderId={orderId} />
         </>
       );
     case 'recording':
@@ -84,7 +84,7 @@ function PlacedContent({
             <p className="text-base text-ink">We&apos;re recording your order.</p>
             <p className="max-w-prose text-base text-ink-soft">{EXPLANATION}</p>
           </SummaryCard>
-          <OrderLinks />
+          <OrderLinks orderId={orderId} />
         </>
       );
     case 'order': {
@@ -102,7 +102,7 @@ function PlacedContent({
             </p>
             <p className="max-w-prose text-base text-ink-soft">{EXPLANATION}</p>
           </SummaryCard>
-          <OrderLinks />
+          <OrderLinks orderId={orderId} />
         </>
       );
     }
@@ -143,11 +143,18 @@ function OrderId({ orderId }: { readonly orderId: string }) {
   );
 }
 
-function OrderLinks() {
+/** "View order" opens the order's own page (FR-011); "All orders" the list. */
+function OrderLinks({ orderId }: { readonly orderId: string }) {
   return (
     <div className="flex flex-wrap gap-3">
-      <Link to="/orders" className={`${buttonBase} ${BUTTON_VARIANTS.primary}`}>
-        View orders
+      <Link
+        to={`/orders/${encodeURIComponent(orderId)}`}
+        className={`${buttonBase} ${BUTTON_VARIANTS.primary}`}
+      >
+        View order
+      </Link>
+      <Link to="/orders" className={`${buttonBase} ${BUTTON_VARIANTS.outline}`}>
+        All orders
       </Link>
       <Link to="/" className={`${buttonBase} ${BUTTON_VARIANTS.outline}`}>
         Continue shopping

@@ -43,11 +43,12 @@ function use(handler: RecordingHandler): void {
   server.use(handler.handler);
 }
 
-async function expectLinks(): Promise<void> {
-  expect(await screen.findByRole('link', { name: 'View orders' })).toHaveAttribute(
+async function expectLinks(orderId = PLACED_ORDER_ID): Promise<void> {
+  expect(await screen.findByRole('link', { name: 'View order' })).toHaveAttribute(
     'href',
-    '/orders',
+    `/orders/${encodeURIComponent(orderId)}`,
   );
+  expect(screen.getByRole('link', { name: 'All orders' })).toHaveAttribute('href', '/orders');
   expect(screen.getByRole('link', { name: 'Continue shopping' })).toHaveAttribute('href', '/');
 }
 
@@ -170,7 +171,7 @@ describe('OrderPlacedPage', () => {
     expect(
       screen.getByText('It may take a little longer to appear under Orders.'),
     ).toBeInTheDocument();
-    await expectLinks();
+    await expectLinks(orderId);
     await expectNoA11yViolations(container);
   });
 

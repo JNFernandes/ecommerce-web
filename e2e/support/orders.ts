@@ -81,3 +81,166 @@ export async function mockOrders(
     },
   };
 }
+
+// ---------------------------------------------------------------------------------------------
+// US-04 reads (specs/004-my-orders/contracts/orders-read-api.md): `MyOrders`, `PendingOrders`
+// and `OrderDetail`, answered from one set of fake orders of the fake customer.
+// ---------------------------------------------------------------------------------------------
+
+/** The customer of the fake profile (`CUSTOMER.customerId` in `identity.ts`). */
+const OWN_CUSTOMER_ID = 'customer-fake-1';
+
+/** Fake order ids (valid UUIDs). */
+export const ORDER_IDS = {
+  pending: 'aaaaaaaa-0000-4000-8000-000000000001',
+  confirmed: 'bbbbbbbb-0000-4000-8000-000000000002',
+  explained: 'cccccccc-0000-4000-8000-000000000003',
+  reason: 'dddddddd-0000-4000-8000-000000000004',
+  /** A well-formed id no order has. */
+  unknown: 'ffffffff-0000-4000-8000-000000000006',
+} as const;
+
+/** The `order` of the `OrderDetail` query. */
+export interface OrderDetailMock {
+  readonly orderId: string;
+  readonly customerId: string;
+  readonly status: string;
+  readonly placedAt: string | null;
+  readonly confirmedAt: string | null;
+  readonly cancelledAt: string | null;
+  readonly cancellationReason: string | null;
+  readonly totalAmount: number | null;
+  readonly items:
+    | readonly {
+        readonly productId: string;
+        readonly quantity: number;
+        readonly unitPrice: number;
+        readonly subtotal: number;
+      }[]
+    | null;
+}
+
+const PENDING_DETAIL: OrderDetailMock = {
+  orderId: ORDER_IDS.pending,
+  customerId: OWN_CUSTOMER_ID,
+  status: 'PENDING',
+  placedAt: '2026-12-02T09:00:00.000Z',
+  confirmedAt: null,
+  cancelledAt: null,
+  cancellationReason: null,
+  totalAmount: 39.98,
+  items: [{ productId: 'SKU-003', quantity: 2, unitPrice: 19.99, subtotal: 39.98 }],
+};
+
+/** Newest first, as Orders lists them. */
+export const ORDER_DETAILS: readonly OrderDetailMock[] = [
+  PENDING_DETAIL,
+  {
+    ...PENDING_DETAIL,
+    orderId: ORDER_IDS.confirmed,
+    status: 'CONFIRMED',
+    placedAt: '2026-12-01T15:30:00.000Z',
+    confirmedAt: '2026-12-01T15:30:04.000Z',
+    totalAmount: 19.99,
+    items: [{ productId: 'SKU-003', quantity: 1, unitPrice: 19.99, subtotal: 19.99 }],
+  },
+  {
+    ...PENDING_DETAIL,
+    orderId: ORDER_IDS.explained,
+    status: 'CANCELLED',
+    placedAt: '2026-11-30T08:15:00.000Z',
+    cancelledAt: '2026-11-30T08:15:05.000Z',
+    cancellationReason: 'payment failed: card declined',
+    totalAmount: 229,
+    items: [{ productId: 'SKU-004', quantity: 1, unitPrice: 229, subtotal: 229 }],
+  },
+  {
+    ...PENDING_DETAIL,
+    orderId: ORDER_IDS.reason,
+    status: 'CANCELLED',
+    placedAt: '2026-11-29T12:00:00.000Z',
+    cancelledAt: '2026-11-29T12:00:05.000Z',
+    cancellationReason: 'stock rejected: not enough stock',
+    totalAmount: 99,
+    items: [{ productId: 'SKU-005', quantity: 2, unitPrice: 49.5, subtotal: 99 }],
+  },
+];
+
+export interface OrderReadsMockOptions {
+  /** The orders `MyOrders` lists, newest first (default: the first three of `ORDER_DETAILS`). */
+  readonly listed?: readonly string[];
+}
+
+interface GraphqlBody {
+  readonly query?: string;
+  readonly variables?: Record<string, unknown>;
+}
+
+/** The operation name of a GraphQL document (`query MyOrders(…)` → `MyOrders`). */
+const operationOf = (body: GraphqlBody | null): string | undefined =>
+  body?.query ? /^\s*query\s+(\w+)/.exec(body.query)?.[1] : undefined;
+
+/**
+ * Answers `MyOrders`, `PendingOrders` and `OrderDetail` from `ORDER_DETAILS`. The pending order
+ * is read as PENDING the first time and as CONFIRMED from its second `OrderDetail` read on (the
+ * pending watch then no longer lists it). An unknown id is `null`. Every GraphQL request is
+ * recorded with its operation name.
+ */
+export async function mockOrderReads(
+  page: Page,
+  {
+    listed = [ORDER_IDS.pending, ORDER_IDS.confirmed, ORDER_IDS.explained],
+  }: OrderReadsMockOptions = {},
+) {
+  const requests: string[] = [];
+  let pendingReads = 0;
+
+  const current = (order: OrderDetailMock): OrderDetailMock =>
+    order.orderId === ORDER_IDS.pending && pendingReads >= 2
+      ? { ...order, status: 'CONFIRMED', confirmedAt: '2026-12-02T09:00:06.000Z' }
+      : order;
+  const byId = (orderId: unknown) => ORDER_DETAILS.find((order) => order.orderId === orderId);
+  const summaryOf = (order: OrderDetailMock) => ({
+    orderId: order.orderId,
+    customerId: order.customerId,
+    status: order.status,
+    placedAt: order.placedAt,
+    totalAmount: order.totalAmount,
+    items: order.items?.map(({ quantity }) => ({ quantity })) ?? null,
+  });
+
+  await page.route('**/api/graphql', async (route) => {
+    const body = route.request().postDataJSON() as GraphqlBody | null;
+    const operation = operationOf(body);
+    const variables = body?.variables ?? {};
+    if (operation === 'MyOrders') {
+      requests.push(operation);
+      const status = typeof variables.status === 'string' ? variables.status : null;
+      const items = listed
+        .map(byId)
+        .filter((order): order is OrderDetailMock => order !== undefined)
+        .map(current)
+        .filter((order) => status === null || order.status === status)
+        .map(summaryOf);
+      return route.fulfill({
+        json: { data: { orders: { items, totalCount: items.length, hasNextPage: false } } },
+      });
+    }
+    if (operation === 'PendingOrders') {
+      requests.push(operation);
+      const items = ORDER_DETAILS.map(current)
+        .filter((order) => order.status === 'PENDING')
+        .map(({ orderId, customerId, status }) => ({ orderId, customerId, status }));
+      return route.fulfill({ json: { data: { orders: { items, hasNextPage: false } } } });
+    }
+    if (operation === 'OrderDetail') {
+      requests.push(operation);
+      const order = byId(variables.orderId);
+      if (order?.orderId === ORDER_IDS.pending) pendingReads += 1;
+      return route.fulfill({ json: { data: { order: order ? current(order) : null } } });
+    }
+    return route.fallback();
+  });
+
+  return { requests };
+}

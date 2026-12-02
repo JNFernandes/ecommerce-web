@@ -10,7 +10,7 @@ and marked as superseded by the newer one.
 | [0002](0002-tanstack-query-for-server-state-zustand-for-ui.md) | TanStack Query for server state, Zustand for UI state | Accepted                                            |
 | [0003](0003-design-tokens-and-tailwind.md)                     | Design tokens and Tailwind                            | Accepted                                            |
 | 0004                                                           | Approval UX for assistant actions                     | Reserved: written with the assistant approval story |
-| 0005                                                           | Polling for live order status                         | Reserved: written with the order status story       |
+| [0005](0005-polling-for-live-order-status.md)                  | Polling for live order status                         | Accepted                                            |
 
 ## Template
 

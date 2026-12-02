@@ -13,6 +13,8 @@ import { expectNoA11yViolations } from '@/shared/test/axe';
 import { identityHandlers } from '@/shared/test/handlers/identity';
 import { inventoryHandlers } from '@/shared/test/handlers/inventory';
 import {
+  orderDetailHandlers,
+  orderIds,
   orderQueryHandlers,
   PLACED_ORDER_ID,
   placeOrderHandlers,
@@ -141,6 +143,8 @@ describe('app routes', () => {
       'Tokens',
       'Button',
       'Form fields',
+      'Tabs',
+      'Updating indicator',
       'Status badge',
       'Stock badge',
       'Pagination',
@@ -211,6 +215,34 @@ describe('route protection', () => {
     startTestSession();
     renderAt(path);
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+  });
+
+  describe('the order detail screen', () => {
+    const path = `/orders/${orderIds.confirmed}`;
+
+    it('should_send_a_signed_out_visit_through_sign_in_and_back', async () => {
+      server.use(...identityHandlers, orderDetailHandlers.confirmed().handler);
+      setSessionNavigator(() => Promise.resolve());
+      const { router } = renderAt(path);
+      expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+      expect(locationOf(router)).toBe(`/sign-in?returnTo=${encodeURIComponent(path)}`);
+      await signInThroughTheForm();
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Order BBBBBBBB' }),
+      ).toBeInTheDocument();
+      expect(locationOf(router)).toBe(path);
+    });
+
+    it('should_show_the_order_to_a_signed_in_customer', async () => {
+      startTestSession();
+      server.use(orderDetailHandlers.confirmed().handler);
+      const { container } = renderAt(path);
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Order BBBBBBBB' }),
+      ).toBeInTheDocument();
+      expect(await screen.findByText('USB-C Hub')).toBeInTheDocument();
+      await expectNoA11yViolations(container);
+    });
   });
 
   describe('the order placed screen', () => {

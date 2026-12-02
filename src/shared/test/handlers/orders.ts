@@ -160,3 +160,408 @@ export const orderQueryHandlers = {
 } as const satisfies Record<string, (...args: never[]) => RecordingHandler>;
 
 export type OrderQueryScenario = keyof typeof orderQueryHandlers;
+
+// ---------------------------------------------------------------------------------------------
+// US-04 reads (specs/004-my-orders/contracts/orders-read-api.md): `MyOrders`, `PendingOrders` and
+// `OrderDetail`. Each handler answers only its own operation (read from the query document) and
+// lets every other GraphQL request fall through to the handlers registered before it.
+// ---------------------------------------------------------------------------------------------
+
+/** The customer of `testCustomerProfile` (`src/shared/test/session.ts`). */
+export const OWN_CUSTOMER_ID = 'customer-fake-1';
+/** Another customer, whose orders an ADMIN token can read. */
+export const FOREIGN_CUSTOMER_ID = 'customer-fake-2';
+
+/** Fake order ids (valid UUIDs). */
+export const orderIds = {
+  pending: 'aaaaaaaa-0000-4000-8000-000000000001',
+  confirmed: 'bbbbbbbb-0000-4000-8000-000000000002',
+  cancelled: 'cccccccc-0000-4000-8000-000000000003',
+  missing: 'dddddddd-0000-4000-8000-000000000004',
+  foreign: 'eeeeeeee-0000-4000-8000-000000000005',
+  unknown: 'ffffffff-0000-4000-8000-000000000006',
+} as const;
+
+/** One row of the `MyOrders` answer. */
+export interface OrderSummaryFixture {
+  readonly orderId: string;
+  readonly customerId: string;
+  readonly status: string;
+  readonly placedAt: string | null;
+  readonly totalAmount: number | null;
+  readonly items: readonly { readonly quantity: number }[] | null;
+}
+
+export const pendingSummary: OrderSummaryFixture = {
+  orderId: orderIds.pending,
+  customerId: OWN_CUSTOMER_ID,
+  status: 'PENDING',
+  placedAt: '2026-12-02T09:00:00.000Z',
+  totalAmount: 39.98,
+  items: [{ quantity: 2 }],
+};
+
+export const confirmedSummary: OrderSummaryFixture = {
+  orderId: orderIds.confirmed,
+  customerId: OWN_CUSTOMER_ID,
+  status: 'CONFIRMED',
+  placedAt: '2026-12-01T15:30:00.000Z',
+  totalAmount: 19.99,
+  items: [{ quantity: 1 }],
+};
+
+export const cancelledSummary: OrderSummaryFixture = {
+  orderId: orderIds.cancelled,
+  customerId: OWN_CUSTOMER_ID,
+  status: 'CANCELLED',
+  placedAt: '2026-11-30T08:15:00.000Z',
+  totalAmount: 328,
+  items: [{ quantity: 1 }, { quantity: 2 }],
+};
+
+/** Newest first, as Orders lists them. */
+export const mixedSummaries: readonly OrderSummaryFixture[] = [
+  pendingSummary,
+  confirmedSummary,
+  cancelledSummary,
+];
+
+/** A fake row `n` (1-based) of a long list, all confirmed. */
+export function summaryRow(n: number, overrides: Partial<OrderSummaryFixture> = {}) {
+  const suffix = String(n).padStart(12, '0');
+  return {
+    orderId: `0000aaaa-1111-4222-8333-${suffix}`,
+    customerId: OWN_CUSTOMER_ID,
+    status: 'CONFIRMED',
+    placedAt: '2026-11-20T12:00:00.000Z',
+    totalAmount: 10,
+    items: [{ quantity: 1 }],
+    ...overrides,
+  } satisfies OrderSummaryFixture;
+}
+
+/** One item of the `OrderDetail` answer. */
+export interface OrderItemFixture {
+  readonly productId: string;
+  readonly quantity: number;
+  readonly unitPrice: number;
+  readonly subtotal: number;
+}
+
+/** The `OrderDetail` answer's `order`. */
+export interface OrderDetailFixture {
+  readonly orderId: string;
+  readonly customerId: string;
+  readonly status: string;
+  readonly placedAt: string | null;
+  readonly confirmedAt: string | null;
+  readonly cancelledAt: string | null;
+  readonly cancellationReason: string | null;
+  readonly totalAmount: number | null;
+  readonly items: readonly OrderItemFixture[] | null;
+}
+
+export const pendingDetail: OrderDetailFixture = {
+  orderId: orderIds.pending,
+  customerId: OWN_CUSTOMER_ID,
+  status: 'PENDING',
+  placedAt: '2026-12-02T09:00:00.000Z',
+  confirmedAt: null,
+  cancelledAt: null,
+  cancellationReason: null,
+  totalAmount: 39.98,
+  items: [{ productId: 'SKU-003', quantity: 2, unitPrice: 19.99, subtotal: 39.98 }],
+};
+
+export const confirmedDetail: OrderDetailFixture = {
+  orderId: orderIds.confirmed,
+  customerId: OWN_CUSTOMER_ID,
+  status: 'CONFIRMED',
+  placedAt: '2026-12-01T15:30:00.000Z',
+  confirmedAt: '2026-12-01T15:30:04.000Z',
+  cancelledAt: null,
+  cancellationReason: null,
+  totalAmount: 19.99,
+  items: [{ productId: 'SKU-003', quantity: 1, unitPrice: 19.99, subtotal: 19.99 }],
+};
+
+export const cancelledDetail: OrderDetailFixture = {
+  orderId: orderIds.cancelled,
+  customerId: OWN_CUSTOMER_ID,
+  status: 'CANCELLED',
+  placedAt: '2026-11-30T08:15:00.000Z',
+  confirmedAt: null,
+  cancelledAt: '2026-11-30T08:15:05.000Z',
+  cancellationReason: 'payment failed: card declined',
+  totalAmount: 328,
+  items: [
+    { productId: 'SKU-004', quantity: 1, unitPrice: 229, subtotal: 229 },
+    { productId: 'SKU-005', quantity: 2, unitPrice: 49.5, subtotal: 99 },
+  ],
+};
+
+/** The order a pending order becomes once decided. */
+export function decided(order: OrderDetailFixture, status: 'CONFIRMED' | 'CANCELLED') {
+  return status === 'CONFIRMED'
+    ? { ...order, status, confirmedAt: '2026-12-02T09:00:06.000Z' }
+    : {
+        ...order,
+        status,
+        cancelledAt: '2026-12-02T09:00:06.000Z',
+        cancellationReason: 'payment failed: card declined',
+      };
+}
+
+/** The operation name of a GraphQL document (`query MyOrders(…)` → `MyOrders`). */
+function operationOf(body: unknown): string | undefined {
+  if (typeof body !== 'object' || body === null || !('query' in body)) return undefined;
+  const { query } = body;
+  if (typeof query !== 'string') return undefined;
+  return /^\s*query\s+(\w+)/.exec(query)?.[1];
+}
+
+/** The variables a recorded GraphQL request carried. */
+export function variablesOf(request: RecordedRequest | undefined): Record<string, unknown> {
+  const body = request?.body;
+  if (typeof body !== 'object' || body === null || !('variables' in body)) return {};
+  const { variables } = body;
+  return typeof variables === 'object' && variables !== null
+    ? (variables as Record<string, unknown>)
+    : {};
+}
+
+/** What one read answers: a GraphQL `data`, a GraphQL error code, an HTTP failure or a bad body. */
+export type GraphqlAnswer =
+  | { readonly data: JsonBodyType }
+  | { readonly code: string }
+  | { readonly status: number }
+  | { readonly invalid: true }
+  | { readonly never: true };
+
+async function answer(reply: GraphqlAnswer): Promise<Response> {
+  if ('data' in reply) return HttpResponse.json({ data: reply.data });
+  if ('code' in reply) {
+    return HttpResponse.json({
+      data: null,
+      errors: [{ message: `Fake ${reply.code}`, extensions: { code: reply.code } }],
+    });
+  }
+  if ('status' in reply) {
+    return HttpResponse.json(
+      { message: 'Fake failure' },
+      { status: reply.status, headers: { 'X-Request-Id': ORDERS_REQUEST_ID } },
+    );
+  }
+  if ('invalid' in reply) return HttpResponse.json({ data: { unexpected: true } });
+  await delay('infinite');
+  return HttpResponse.json({});
+}
+
+/**
+ * A recording handler for one operation. `respond` gets the request's variables and how many
+ * requests of this operation came before.
+ */
+function operation(
+  name: string,
+  respond: (variables: Record<string, unknown>, call: number) => GraphqlAnswer,
+): RecordingHandler {
+  const requests: RecordedRequest[] = [];
+  const handler = http.post(ordersUrls.graphql, async ({ request }) => {
+    let body: unknown;
+    try {
+      body = await request.clone().json();
+    } catch {
+      return undefined; // Not a GraphQL JSON body: not ours.
+    }
+    if (operationOf(body) !== name) return undefined;
+    const recorded = { url: request.url, method: request.method, headers: request.headers, body };
+    requests.push(recorded);
+    return answer(respond(variablesOf(recorded), requests.length - 1));
+  });
+  return { handler, requests };
+}
+
+const ordersData = (items: readonly OrderSummaryFixture[], hasNextPage: boolean) => ({
+  data: { orders: { items, totalCount: items.length, hasNextPage } },
+});
+
+/** Filters rows by the `status` variable, as Orders does. */
+function byStatus(items: readonly OrderSummaryFixture[], variables: Record<string, unknown>) {
+  const status = variables.status;
+  return typeof status === 'string' ? items.filter((order) => order.status === status) : items;
+}
+
+/**
+ * Serves `pages` in sequence by `offset`: page `k` starts where the earlier pages' rows end.
+ * Every page but the last has `hasNextPage: true`.
+ */
+function pagedOrders(pages: readonly (readonly OrderSummaryFixture[])[]): RecordingHandler {
+  return operation('MyOrders', (variables) => {
+    const offset = typeof variables.offset === 'number' ? variables.offset : 0;
+    let start = 0;
+    for (const [index, page] of pages.entries()) {
+      if (start === offset) return ordersData(page, index < pages.length - 1);
+      start += page.length;
+    }
+    return ordersData([], false);
+  });
+}
+
+/** One `MyOrders` page with `items`, filtered by the `status` variable. */
+const ordersPageOf = (items: readonly OrderSummaryFixture[]): RecordingHandler =>
+  operation('MyOrders', (variables) => ordersData(byStatus(items, variables), false));
+
+/** `MyOrders` (the list), one factory per scenario. */
+export const myOrdersHandlers = {
+  /** One page with `items`, filtered by the `status` variable. */
+  page: (items: readonly OrderSummaryFixture[]) =>
+    operation('MyOrders', (variables) => ordersData(byStatus(items, variables), false)),
+  /** Pending, confirmed and cancelled, newest first, filtered by the `status` variable. */
+  mixed: () => ordersPageOf(mixedSummaries),
+  /** Two pages: twenty rows with `hasNextPage`, then two more. */
+  twoPages: () =>
+    pagedOrders([
+      Array.from({ length: 20 }, (_, i) => summaryRow(i + 1)),
+      [summaryRow(21), summaryRow(22)],
+    ]),
+  /** Like `twoPages`, but the second page repeats the first page's last row (a shifted offset). */
+  shiftedSecondPage: () =>
+    pagedOrders([
+      Array.from({ length: 20 }, (_, i) => summaryRow(i + 1)),
+      [summaryRow(20), summaryRow(21)],
+    ]),
+  /** An ADMIN token's answer: one own order and one of another customer. */
+  adminPage: () =>
+    ordersPageOf([
+      pendingSummary,
+      { ...confirmedSummary, orderId: orderIds.foreign, customerId: FOREIGN_CUSTOMER_ID },
+    ]),
+  empty: () => ordersPageOf([]),
+  unknownStatus: () =>
+    ordersPageOf([{ ...confirmedSummary, orderId: orderIds.unknown, status: 'ON_HOLD' }]),
+  /** An order the read model has not filled in yet. */
+  missingDetails: () =>
+    ordersPageOf([
+      {
+        ...pendingSummary,
+        orderId: orderIds.missing,
+        placedAt: null,
+        totalAmount: null,
+        items: null,
+      },
+    ]),
+  /** Answers the first page, then `failure` for every later page. */
+  secondPageFails: (failure: GraphqlAnswer = { status: 500 }) =>
+    operation('MyOrders', (variables) =>
+      variables.offset === 0
+        ? ordersData(
+            Array.from({ length: 20 }, (_, i) => summaryRow(i + 1)),
+            true,
+          )
+        : failure,
+    ),
+  /** Answers `answers[n]` to the n-th request (the last one repeats). */
+  sequence: (...answers: readonly GraphqlAnswer[]) =>
+    operation(
+      'MyOrders',
+      (_variables, call) => answers[Math.min(call, answers.length - 1)] ?? { status: 500 },
+    ),
+  forbidden: () => operation('MyOrders', () => ({ code: 'FORBIDDEN' })),
+  unauthenticated: () => operation('MyOrders', () => ({ code: 'UNAUTHENTICATED' })),
+  validationFailed: () => operation('MyOrders', () => ({ code: 'GRAPHQL_VALIDATION_FAILED' })),
+  unavailable: () => operation('MyOrders', () => ({ status: 503 })),
+  serviceUnavailable: () => operation('MyOrders', () => ({ code: 'SERVICE_UNAVAILABLE' })),
+  server: () => operation('MyOrders', () => ({ status: 500 })),
+  invalid: () => operation('MyOrders', () => ({ invalid: true })),
+  never: () => operation('MyOrders', () => ({ never: true })),
+} as const satisfies Record<string, (...args: never[]) => RecordingHandler>;
+
+const pendingData = (ids: readonly string[]) => ({
+  data: {
+    orders: {
+      items: ids.map((orderId) => ({ orderId, customerId: OWN_CUSTOMER_ID, status: 'PENDING' })),
+      hasNextPage: false,
+    },
+  },
+});
+
+/** `PendingOrders` (the pending watch). */
+export const pendingOrdersHandlers = {
+  /** Always answers these pending ids. */
+  ids: (ids: readonly string[]) => operation('PendingOrders', () => pendingData(ids)),
+  /** Answers `first` for the first `reads` requests, then `later`. */
+  thenWithout: (first: readonly string[], reads: number, later: readonly string[]) =>
+    operation('PendingOrders', (_variables, call) => pendingData(call < reads ? first : later)),
+  /** Answers `answers[n]` to the n-th request (the last one repeats). */
+  sequence: (...answers: readonly GraphqlAnswer[]) =>
+    operation(
+      'PendingOrders',
+      (_variables, call) => answers[Math.min(call, answers.length - 1)] ?? { status: 500 },
+    ),
+  server: () => operation('PendingOrders', () => ({ status: 500 })),
+  invalid: () => operation('PendingOrders', () => ({ invalid: true })),
+} as const satisfies Record<string, (...args: never[]) => RecordingHandler>;
+
+const detailData = (order: OrderDetailFixture | null): GraphqlAnswer => ({ data: { order } });
+
+/** Answers `order` (or `null`) to every `OrderDetail` request. */
+const detailOf = (order: OrderDetailFixture | null): RecordingHandler =>
+  operation('OrderDetail', () => detailData(order));
+
+/** `OrderDetail` (one order). */
+export const orderDetailHandlers = {
+  /** Answers `order` (or `null`) to every request. */
+  order: (order: OrderDetailFixture | null) => operation('OrderDetail', () => detailData(order)),
+  /** Answers each order id from `orders`; any other id is `null`. */
+  byId: (orders: readonly OrderDetailFixture[]) =>
+    operation('OrderDetail', (variables) =>
+      detailData(orders.find((order) => order.orderId === variables.orderId) ?? null),
+    ),
+  pending: () => detailOf(pendingDetail),
+  confirmed: () => detailOf(confirmedDetail),
+  cancelled: () => detailOf(cancelledDetail),
+  cancelledWithoutReason: () => detailOf({ ...cancelledDetail, cancellationReason: '' }),
+  /** Pending for the first `reads` reads, then decided. */
+  flipsAfter: (reads: number, status: 'CONFIRMED' | 'CANCELLED') =>
+    operation('OrderDetail', (_variables, call) =>
+      detailData(call < reads ? pendingDetail : decided(pendingDetail, status)),
+    ),
+  /** Placed but not filled in yet: no time, items or total. */
+  missingDetails: () =>
+    detailOf({
+      ...pendingDetail,
+      orderId: orderIds.missing,
+      placedAt: null,
+      totalAmount: null,
+      items: null,
+    }),
+  notFound: () => detailOf(null),
+  foreign: () =>
+    detailOf({
+      ...confirmedDetail,
+      orderId: orderIds.foreign,
+      customerId: FOREIGN_CUSTOMER_ID,
+    }),
+  unknownStatus: () =>
+    detailOf({ ...confirmedDetail, orderId: orderIds.unknown, status: 'ON_HOLD' }),
+  /** Answers `answers[n]` to the n-th request (the last one repeats). */
+  sequence: (...answers: readonly GraphqlAnswer[]) =>
+    operation(
+      'OrderDetail',
+      (_variables, call) => answers[Math.min(call, answers.length - 1)] ?? { status: 500 },
+    ),
+  badUserInput: () => operation('OrderDetail', () => ({ code: 'BAD_USER_INPUT' })),
+  forbidden: () => operation('OrderDetail', () => ({ code: 'FORBIDDEN' })),
+  unauthenticated: () => operation('OrderDetail', () => ({ code: 'UNAUTHENTICATED' })),
+  server: () => operation('OrderDetail', () => ({ status: 500 })),
+  invalid: () => operation('OrderDetail', () => ({ invalid: true })),
+  never: () => operation('OrderDetail', () => ({ never: true })),
+} as const satisfies Record<string, (...args: never[]) => RecordingHandler>;
+
+/** `data` for `OrderDetail` (for `sequence`). */
+export const detailAnswer = detailData;
+/** `data` for `MyOrders` (for `sequence`). */
+export const ordersAnswer = (items: readonly OrderSummaryFixture[], hasNextPage = false) =>
+  ordersData(items, hasNextPage);
+/** `data` for `PendingOrders` (for `sequence`). */
+export const pendingAnswer = pendingData;

@@ -72,9 +72,17 @@ export function buildRoutes({ loadStyleguide }: RouteOptions = {}): RouteObject[
           }),
         },
         {
+          // One order of the customer (specs/004-my-orders); the placed route above ranks first.
+          path: 'orders/:orderId',
+          ErrorBoundary: RouteError,
+          lazy: async () => ({
+            Component: (await import('@/features/orders/pages')).OrderDetailPage,
+          }),
+        },
+        {
           path: 'orders',
           ErrorBoundary: RouteError,
-          lazy: async () => ({ Component: (await import('@/features/orders')).OrdersPage }),
+          lazy: async () => ({ Component: (await import('@/features/orders/pages')).OrdersPage }),
         },
         {
           // The cart and the checkout are separate features joined here (research R6).
