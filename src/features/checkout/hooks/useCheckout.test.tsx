@@ -13,6 +13,7 @@ import {
   PLACED_ORDER_ID,
   placeOrderHandlers,
   type RecordingHandler,
+  untilRecorded,
 } from '@/shared/test/handlers/orders';
 import { createTestQueryClient } from '@/shared/test/render';
 import { server } from '@/shared/test/server';
@@ -389,6 +390,10 @@ describe('useCheckout', () => {
       act(() => {
         result.current.placeOrder();
       });
+      await act(async () => {
+        await untilRecorded(placed.requests);
+      });
+      expect(placed.requests).toHaveLength(1);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(PLACE_ORDER_TIMEOUT_MS + 1);
       });

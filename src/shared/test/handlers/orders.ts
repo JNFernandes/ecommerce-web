@@ -1,4 +1,5 @@
 import { delay, http, HttpResponse, type HttpHandler, type JsonBodyType } from 'msw';
+import { vi } from 'vitest';
 
 /**
  * MSW handlers for ecommerce-orders, shaped exactly like `ecommerce-orders/README.md` and
@@ -38,6 +39,22 @@ export interface RecordedRequest {
 export interface RecordingHandler {
   readonly handler: HttpHandler;
   readonly requests: readonly RecordedRequest[];
+}
+
+/**
+ * With fake timers, resolves once `requests` holds a request, without moving the fake clock. A
+ * handler records a request only after reading its body (real I/O) and after timers MSW schedules
+ * with no delay, so each turn runs those timers and then yields one real event-loop turn. Use it
+ * before advancing the clock past a timeout: `vi.waitFor` would advance the clock itself, and
+ * advancing first races the recording on a slow runner. Gives up after `turns` turns.
+ */
+export async function untilRecorded(requests: readonly unknown[], turns = 1000): Promise<void> {
+  if (requests.length > 0 || turns === 0) return;
+  await vi.advanceTimersByTimeAsync(0);
+  await new Promise<void>((resolve) => {
+    setImmediate(resolve);
+  });
+  return untilRecorded(requests, turns - 1);
 }
 
 async function record(request: Request, into: RecordedRequest[]): Promise<unknown> {

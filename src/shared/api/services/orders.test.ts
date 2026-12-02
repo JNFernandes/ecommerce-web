@@ -6,6 +6,7 @@ import {
   PLACED_ORDER_ID,
   placeOrderHandlers,
   type PlaceOrderScenario,
+  untilRecorded,
 } from '@/shared/test/handlers/orders';
 import { server } from '@/shared/test/server';
 import { resetSession, startTestSession } from '@/shared/test/session';
@@ -76,10 +77,15 @@ describe('placeOrder', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const answer = placeOrderHandlers.never();
     server.use(answer.handler);
-    const pending = failure(placeOrder(items));
+    let settled = false;
+    const pending = failure(placeOrder(items)).finally(() => {
+      settled = true;
+    });
 
-    await vi.advanceTimersByTimeAsync(PLACE_ORDER_TIMEOUT_MS - 1);
+    await untilRecorded(answer.requests);
     expect(answer.requests).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(PLACE_ORDER_TIMEOUT_MS - 1);
+    expect(settled).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
 
     await expect(pending).resolves.toMatchObject({ messageKey: 'timeout', status: 0 });
