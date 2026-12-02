@@ -1,3 +1,4 @@
+import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,13 +9,16 @@ import {
   feedHandler,
   LONG_MESSAGE,
   manyNotifications,
+  minutesBefore,
   MARKUP_MESSAGE,
   NOTIFICATIONS_REQUEST_ID,
+  notificationFixture,
   type NotificationFixture,
 } from '@/shared/test/handlers/notifications';
 import { renderWithRouter } from '@/shared/test/render';
 import { server } from '@/shared/test/server';
 import { resetSession, startTestSession, testAdminProfile } from '@/shared/test/session';
+import { useNotificationBadge } from './hooks/useNotificationBadge';
 import { NotificationsPage } from './NotificationsPage';
 
 function serve(fixtures: readonly NotificationFixture[], options?: { scoped?: boolean }) {
@@ -157,6 +161,53 @@ describe('NotificationsPage', () => {
     expect(item).toHaveClass('min-w-0');
     await waitFor(() => {
       expect(screen.getByText(LONG_MESSAGE)).toHaveClass('break-words');
+    });
+  });
+
+  describe('with the header badge (US2)', () => {
+    /** The badge as the header shows it, next to the open feed. */
+    function BadgeProbe() {
+      const { count } = useNotificationBadge();
+      return <p>Badge: {count === null ? 'none' : String(count)}</p>;
+    }
+
+    afterEach(() => {
+      act(() => {
+        focusManager.setFocused(undefined);
+      });
+    });
+
+    it('should_show_an_arrival_at_the_top_announced_while_the_badge_stays_clear', async () => {
+      // The 30 s refresh runs on `setInterval`; requests keep real `setTimeout`.
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const feed = serve(manyNotifications(3));
+      renderWithRouter(
+        <>
+          <BadgeProbe />
+          <NotificationsPage />
+        </>,
+        '/notifications',
+      );
+      await screen.findByText('Showing 3 of 3');
+      await waitFor(() => {
+        expect(screen.getByText('Badge: 0')).toBeInTheDocument();
+      });
+      const arrival = notificationFixture({
+        type: 'PAYMENT_REFUNDED',
+        createdAt: minutesBefore(-1),
+      });
+      feed.push(arrival);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+      await screen.findByText('Showing 4 of 4');
+      const first = within(screen.getByRole('list')).getAllByRole('listitem')[0];
+      expect(first).toHaveTextContent('Payment refunded');
+      expect(within(first as HTMLElement).getByText('New')).toBeVisible();
+      expect(
+        screen.getAllByRole('status').some((region) => region.textContent === '1 new notification'),
+      ).toBe(true);
+      expect(screen.getByText('Badge: 0')).toBeInTheDocument();
     });
   });
 });

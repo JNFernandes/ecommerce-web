@@ -12,6 +12,11 @@ import { useUiStore } from '@/shared/store/ui';
 import { expectNoA11yViolations } from '@/shared/test/axe';
 import { identityHandlers, identityUrls } from '@/shared/test/handlers/identity';
 import { inventoryHandlers } from '@/shared/test/handlers/inventory';
+import {
+  feedHandler,
+  manyNotifications,
+  type FeedHandler,
+} from '@/shared/test/handlers/notifications';
 import { server } from '@/shared/test/server';
 import { resetSession, startTestSession, testAdminProfile } from '@/shared/test/session';
 import { createQueryClient } from './queryClient';
@@ -60,8 +65,13 @@ const CART_ITEM = {
 };
 let stopListening: () => void = () => undefined;
 
+let notifications: FeedHandler;
+
 beforeEach(() => {
   server.use(...inventoryHandlers);
+  // Signed-in pages read the notifications head for the header badge (US-05).
+  notifications = feedHandler([]);
+  server.use(notifications.handler);
 });
 
 afterEach(() => {
@@ -387,10 +397,47 @@ describe('AppLayout', () => {
   });
 
   it('should_render_the_shell_and_sign_in_without_any_request', async () => {
-    // Setup fails the test on any unhandled request; no handler is installed here.
+    // Setup fails the test on any unhandled request; only the empty notifications feed is
+    // installed, and nothing signed out reads it.
     const { container } = renderShell('/sign-in');
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
     await expectNoA11yViolations(container);
+  });
+
+  it('should_show_the_new_notifications_count_on_the_bell', async () => {
+    notifications = feedHandler(manyNotifications(2));
+    server.use(notifications.handler);
+    startTestSession();
+    renderShell();
+    expect(await screen.findByRole('link', { name: 'Notifications, 2 unread' })).toHaveAttribute(
+      'href',
+      '/notifications',
+    );
+  });
+
+  it('should_not_read_notifications_when_signed_out', async () => {
+    renderShell();
+    await screen.findByRole('link', { name: 'Sign in' });
+    await act(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 20);
+      });
+    });
+    expect(notifications.requests).toHaveLength(0);
+    expect(screen.queryByRole('link', { name: /Notifications/ })).not.toBeInTheDocument();
+  });
+
+  it('should_keep_the_header_working_without_a_badge_when_the_read_fails', async () => {
+    notifications.answerWith(500);
+    startTestSession();
+    renderShell();
+    await waitFor(() => {
+      expect(notifications.requests.length).toBeGreaterThan(0);
+    });
+    const bell = await screen.findByRole('link', { name: 'Notifications' });
+    expect(bell).toHaveAttribute('href', '/notifications');
+    expect(screen.getByRole('button', { name: 'Assistant' })).toBeVisible();
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeVisible();
   });
 });

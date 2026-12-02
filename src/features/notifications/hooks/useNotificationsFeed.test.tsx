@@ -244,4 +244,78 @@ describe('useNotificationsFeed', () => {
     });
     expect(JSON.stringify(warn.mock.calls)).not.toContain(OWN_CUSTOMER_ID);
   });
+
+  describe('while open (US-05 US2, FR-018)', () => {
+    /** Refreshes the shared head read, as the badge does every 30 s. */
+    async function refreshHead(client: ReturnType<typeof createTestQueryClient>) {
+      await act(async () => {
+        await client.refetchQueries({ queryKey: notificationsKeys.head(OWN_CUSTOMER_ID) });
+      });
+    }
+
+    it('should_merge_an_arrival_at_the_top_marked_new_and_announced', async () => {
+      const fixtures = manyNotifications(3);
+      const feed = serve(fixtures);
+      const { result, client } = renderFeed();
+      await untilState(result, 'success');
+      await waitFor(() => {
+        expect(getSeenMarker(OWNER).watermark).toBe(fixtures[0]?.createdAt);
+      });
+      const arrival = notificationFixture({ createdAt: minutesBefore(-1) });
+      feed.push(arrival);
+      await refreshHead(client);
+      await waitFor(() => {
+        expect(result.current.rows[0]?.id).toBe(arrival.id);
+      });
+      expect(result.current.rows[0]?.isNew).toBe(true);
+      expect(result.current.rows).toHaveLength(4);
+      expect(result.current.total).toBe(4);
+      expect(result.current.announcement).toBe('1 new notification');
+      // Counted as seen at once, so the badge stays clear.
+      await waitFor(() => {
+        expect(getSeenMarker(OWNER).watermark).toBe(arrival.createdAt);
+      });
+    });
+
+    it('should_reset_to_the_head_instead_of_leaving_a_gap', async () => {
+      const feed = serve(manyNotifications(25));
+      const { result, client } = renderFeed();
+      await untilState(result, 'success');
+      const burst = Array.from({ length: 20 }, (_, index) =>
+        notificationFixture({ createdAt: minutesBefore(-20 + index) }),
+      );
+      for (const item of [...burst].reverse()) feed.push(item);
+      await refreshHead(client);
+      await waitFor(() => {
+        expect(result.current.rows[0]?.id).toBe(burst[0]?.id);
+      });
+      expect(result.current.rows.slice(0, 20).map((row) => row.id)).toEqual(
+        burst.map((item) => item.id),
+      );
+      expect(result.current.rows.slice(0, 20).every((row) => row.isNew)).toBe(true);
+      expect(new Set(result.current.rows.map((row) => row.id)).size).toBe(
+        result.current.rows.length,
+      );
+      expect(result.current.total).toBe(45);
+    });
+
+    it('should_never_duplicate_rows_across_a_merge_and_load_more', async () => {
+      const feed = serve(manyNotifications(25));
+      const { result, client } = renderFeed();
+      await untilState(result, 'success');
+      feed.push(notificationFixture({ createdAt: minutesBefore(-1) }));
+      await refreshHead(client);
+      await waitFor(() => {
+        expect(result.current.rows).toHaveLength(21);
+      });
+      act(() => {
+        result.current.loadMore();
+      });
+      await waitFor(() => {
+        expect(result.current.rows).toHaveLength(26);
+      });
+      expect(new Set(result.current.rows.map((row) => row.id)).size).toBe(26);
+      expect(result.current.hasMore).toBe(false);
+    });
+  });
 });

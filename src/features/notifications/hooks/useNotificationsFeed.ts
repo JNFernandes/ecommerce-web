@@ -1,21 +1,28 @@
-import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import {
+  hashKey,
+  useInfiniteQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ApiError } from '@/shared/api/errors';
+import type { ApiError } from '@/shared/api/errors';
 import {
   listNotifications,
   type NotificationItem,
   type NotificationsPage,
 } from '@/shared/api/services/notifications';
-import { logger } from '@/shared/lib/logger';
 import {
   dedupeNotifications,
   isNewNotification,
   kindWord,
+  newNotificationsMessage,
   notificationKind,
   type NotificationKind,
 } from '@/shared/lib/notifications';
 import { getSeenMarker, markFeedSeen } from '@/shared/store/notificationsSeen';
 import { useSession } from '@/shared/store/session';
+import { mergeHead } from '../lib/mergeHead';
+import { asApiError, logReadFailure } from '../lib/readFailure';
 import { HEAD_LIMIT, headQuery, notificationsKeys } from '../notificationsKeys';
 
 /** One feed entry (data-model "NotificationRow"): only what the screens show. */
@@ -56,18 +63,6 @@ export interface UseNotificationsFeedResult {
   readonly announcement: string;
   /** After "Load more": the first row that page added (the focus target), else `null`. */
   readonly firstNewRowId: string | null;
-}
-
-export function asApiError(error: unknown): ApiError {
-  return error instanceof ApiError
-    ? error
-    : new ApiError({ status: 0, code: 'UNKNOWN', messageKey: 'server' });
-}
-
-/** Logs a failed notifications read: status and code only, never ids or text (FR-028). */
-export function logReadFailure(read: 'head' | 'feed' | 'detail', error: unknown): void {
-  const { status, code } = asApiError(error);
-  logger.warn('notifications read failed', { read, status, code });
 }
 
 /** Every item received so far, before scoping: the next page's offset (research R6). */
@@ -145,6 +140,35 @@ export function useNotificationsFeed(): UseNotificationsFeedResult {
     );
   }
 
+  // Arrivals while the feed is open (FR-018): each new head answer (the badge's 30 s refresh) is
+  // merged at the top, marked New for this visit, counted as seen at once so the badge stays clear,
+  // and announced. Answers already in the cache when the feed mounts are merged silently.
+  const [announcement, setAnnouncement] = useState('');
+  useEffect(() => {
+    if (customerId === null || ownerId === null) return undefined;
+    const headKey = notificationsKeys.head(customerId);
+    const merge = (head: NotificationsPage, announce: boolean) => {
+      const own = head.items.filter((item) => item.customerId === customerId);
+      const { added } = mergeHead(client, customerId, head);
+      if (added.length === 0) return;
+      markFeedSeen(ownerId, own);
+      setVisitNewIds((ids) => new Set([...(ids ?? []), ...added]));
+      if (announce) setAnnouncement(newNotificationsMessage(added.length));
+    };
+    const cached = client.getQueryData<NotificationsPage>(headKey);
+    if (cached) merge(cached, false);
+    const headHash = hashKey(headKey);
+    return client.getQueryCache().subscribe((event) => {
+      if (
+        event.type === 'updated' &&
+        event.action.type === 'success' &&
+        event.query.queryHash === headHash
+      ) {
+        merge(event.action.data as NotificationsPage, true);
+      }
+    });
+  }, [client, customerId, ownerId]);
+
   // Everything shown counts as seen, so the badge stays clear while the feed is open.
   useEffect(() => {
     if (visitNewIds !== null && ownerId !== null && items.length > 0) markFeedSeen(ownerId, items);
@@ -195,7 +219,7 @@ export function useNotificationsFeed(): UseNotificationsFeedResult {
     retryMore,
     error,
     retry,
-    announcement: '',
+    announcement,
     firstNewRowId,
   };
 }

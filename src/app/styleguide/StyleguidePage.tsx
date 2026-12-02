@@ -672,6 +672,22 @@ export function StyleguidePage() {
           />
           <AppHeader
             brand="Shop"
+            navLabel="Example, more than 9 new notifications"
+            cart={{ href: '/cart', count: 0 }}
+            nav={[{ to: '/', label: 'Shop' }]}
+            signInHref="/sign-in"
+            account={{
+              name: 'Ada Lovelace',
+              initials: 'AL',
+              onSignOut: noop,
+              notificationsHref: '/notifications',
+              unreadNotifications: 12,
+              assistantOpen: false,
+              onAssistantClick: noop,
+            }}
+          />
+          <AppHeader
+            brand="Shop"
             navLabel="Example, signed out, empty cart"
             cart={{ href: '/cart', count: 0 }}
             nav={[{ to: '/', label: 'Shop' }]}

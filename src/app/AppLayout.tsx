@@ -1,5 +1,6 @@
 import { Outlet, useLocation, useNavigation } from 'react-router';
 import { useSignOut } from '@/features/auth';
+import { useNotificationBadge } from '@/features/notifications';
 import { SIGN_IN_PATH } from '@/shared/api/unauthorized';
 import { initialsOf } from '@/shared/lib/initials';
 import { useCartCount } from '@/shared/store/cart';
@@ -45,6 +46,7 @@ export function AppLayout() {
   const toasts = useUiStore((s) => s.toasts);
   const dismissToast = useUiStore((s) => s.dismissToast);
   const cartCount = useCartCount();
+  const badge = useNotificationBadge();
 
   const account = profile
     ? {
@@ -52,7 +54,8 @@ export function AppLayout() {
         initials: initialsOf(profile.name),
         onSignOut: signOut,
         notificationsHref: '/notifications',
-        unreadNotifications: 0,
+        unreadNotifications: badge.count,
+        notificationsAnnouncement: badge.announcement,
         assistantOpen,
         onAssistantClick: () => {
           setAssistantOpen(!assistantOpen);
