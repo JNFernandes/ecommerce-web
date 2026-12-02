@@ -45,3 +45,25 @@ export function isToday(iso: string | null): boolean {
     date.getDate() === now.getDate()
   );
 }
+
+const relativeFormat = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * How long ago `iso` was, relative to `nowMs` ("5 minutes ago", "yesterday"); from seven days it is
+ * the date. Under a minute, and any time in the future (a device clock behind the platform's), it
+ * is "just now". Missing or invalid input gives `—`.
+ */
+export function formatRelativeTime(iso: string | null, nowMs: number): string {
+  const date = toDate(iso);
+  if (!date) return NO_VALUE;
+  const elapsed = nowMs - date.getTime();
+  if (elapsed < MINUTE_MS) return 'just now';
+  if (elapsed < HOUR_MS) return relativeFormat.format(-Math.floor(elapsed / MINUTE_MS), 'minute');
+  if (elapsed < DAY_MS) return relativeFormat.format(-Math.floor(elapsed / HOUR_MS), 'hour');
+  if (elapsed < 7 * DAY_MS) return relativeFormat.format(-Math.floor(elapsed / DAY_MS), 'day');
+  return dateFormat.format(date);
+}
