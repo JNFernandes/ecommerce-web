@@ -167,7 +167,15 @@ still holds; this adds what the feed and the badge rely on:
   token without `ADMIN` or `CUSTOMER` + `customerId`), `404` (detail), `422` (unknown `type`,
   `limit`/`offset` out of range, malformed UUID in a filter or the path), `503` (database or
   authentication unavailable), `405`. Bodies are `{"detail": ...}` and are never shown (A-03). No
-  request id is documented (A-02).
+  request id is documented (A-02), so error states show a reference only if a response happens to
+  carry one.
+- **Malformed ids:** the detail checks that the path id is a UUID before sending anything; a `422`
+  that still comes back is shown as the same "Notification not found" as a `404` and another
+  customer's notification, so nothing reveals whether a notification exists.
+- **What the web relies on, in short:** no title (A-21), no read state and no mark-as-read or
+  delete (A-20, recorded in [ADR 0006](adr/0006-session-only-new-notifications.md)), a single-type
+  filter applied in the browser (A-22), ADMIN tokens scoped in the browser to the session's own
+  `customerId` (above), `orderId` possibly `null` (A-23).
 - **No rate limiting** is documented for this API; the badge refresh (every 30 s while visible)
   stays well within normal load.
 

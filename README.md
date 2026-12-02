@@ -27,6 +27,13 @@ live order tracking, notifications and an AI assistant, and administrators an ad
 >   Retry on failure, ADR 0005) and each change is announced once; a cancelled order shows the
 >   assistant's labelled explanation, else the reason, else a plain message, and a refund step;
 >   "Order again" puts still-available items in the cart at current prices.
+> - **US-05 Notifications:** a header bell with the number of new notifications on every page
+>   ("9+" above 9, refreshed every 30 s while visible, at once on return, never while hidden, rises
+>   announced politely; "new" is kept in memory for the session only, ADR 0006); `/notifications`
+>   lists the customer's own notifications newest first with "New" markers, "Load more", arrivals
+>   merged at the top while open, and All / Order updates tabs kept in the address;
+>   `/notifications/{id}` shows the full message, the exact time and "View order", with the
+>   assistant's explanation in the same labelled block as the order page.
 >
 > The other features arrive with their user stories.
 

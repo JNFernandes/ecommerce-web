@@ -22,6 +22,6 @@ in-memory cart and the notifications seen marker. Server state never goes here: 
   `watermarkIds` (ids at exactly that time) and `openedIds`. Ids and one timestamp only, never
   text, never browser storage. It belongs to one `userId` (`useSeenMarker`/`getSeenMarker` give
   another owner an empty marker); `markFeedSeen` never moves the watermark back; the app resets it
-  on every session start and end.
+  on every session start and end (ADR 0006).
 
 **Allowed imports:** `src/shared/lib`.
