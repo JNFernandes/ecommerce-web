@@ -3,4 +3,4 @@
  * header badge without pulling the pages into the initial bundle. The screens are in `./pages`,
  * imported lazily by the router so they stay in their own chunk.
  */
-export {};
+export { notificationsKeys } from './notificationsKeys';
