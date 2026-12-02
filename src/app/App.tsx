@@ -3,10 +3,9 @@ import { createBrowserRouter } from 'react-router';
 // The DOM provider honours `flushSync`, which the session navigator below relies on.
 import { RouterProvider } from 'react-router/dom';
 import { setSessionNavigator } from '@/shared/api/unauthorized';
-import { clearCart } from '@/shared/store/cart';
-import { onSessionEnd } from '@/shared/store/session';
 import { createQueryClient } from './queryClient';
 import { buildRoutes, styleguideLoader } from './routes';
+import { wireSession } from './sessionWiring';
 
 const router = createBrowserRouter(
   buildRoutes({ loadStyleguide: import.meta.env.DEV ? styleguideLoader : undefined }),
@@ -22,12 +21,9 @@ const queryClient = createQueryClient();
 setSessionNavigator((to) => router.navigate(to, { flushSync: true }));
 
 // Whatever ended the session (sign-out, 401, expiry), nothing loaded for it is shown again
-// (research R6), and the cart is emptied (specs/002-catalog/data-model.md).
-onSessionEnd(() => {
-  void queryClient.cancelQueries();
-  queryClient.clear();
-  clearCart();
-});
+// (research R6). The cart is emptied on sign-out only and follows its owner across sign-ins, so a
+// 401 or an expiry mid-checkout keeps it (specs/003-cart-checkout research R11).
+wireSession(queryClient);
 
 /** Root component: providers and the router. */
 export function App() {

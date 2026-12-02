@@ -10,6 +10,8 @@ export interface QuantityStepperProps {
   readonly min?: number;
   readonly max?: number;
   readonly disabled?: boolean;
+  /** Ids of elements that describe the value (e.g. an "Only 3 left" badge), for `aria-describedby`. */
+  readonly describedBy?: string | undefined;
   readonly className?: string;
 }
 
@@ -27,6 +29,7 @@ export function QuantityStepper({
   min = 1,
   max = 99,
   disabled = false,
+  describedBy,
   className,
 }: QuantityStepperProps) {
   const id = useId();
@@ -60,6 +63,7 @@ export function QuantityStepper({
           step={1}
           value={value}
           disabled={disabled}
+          aria-describedby={describedBy}
           onChange={(event) => {
             set(event.currentTarget.valueAsNumber);
           }}

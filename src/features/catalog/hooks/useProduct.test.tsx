@@ -41,7 +41,7 @@ function countProductRequests() {
 
 function addToCart(productId: string, available: number, quantity: number) {
   act(() => {
-    useCartStore.getState().add({ productId, name: 'Fake', available }, quantity);
+    useCartStore.getState().add({ productId, name: 'Fake', available, unitPrice: null }, quantity);
   });
 }
 

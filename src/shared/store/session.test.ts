@@ -10,6 +10,7 @@ import {
   getSessionSignal,
   hasRole,
   onSessionEnd,
+  onSessionStart,
   replaceCredentials,
   startSession,
   useSession,
@@ -34,7 +35,7 @@ const credentials: Credentials = {
 
 function endFully(): void {
   const ended = beginEnd();
-  if (ended) finishEnd(ended.epoch);
+  if (ended) finishEnd(ended.epoch, 'signedOut');
 }
 
 afterEach(() => {
@@ -81,7 +82,7 @@ describe('session store', () => {
     });
     expect(result.current).toEqual({ isAuthenticated: false, status: 'ending', profile });
     act(() => {
-      if (ended) finishEnd(ended.epoch);
+      if (ended) finishEnd(ended.epoch, 'signedOut');
     });
     expect(result.current).toEqual({ isAuthenticated: false, status: 'signedOut', profile: null });
   });
@@ -93,14 +94,65 @@ describe('session store', () => {
     const ended = beginEnd();
     expect(listener).not.toHaveBeenCalled();
     if (ended) {
-      finishEnd(ended.epoch);
-      finishEnd(ended.epoch);
+      finishEnd(ended.epoch, 'signedOut');
+      finishEnd(ended.epoch, 'signedOut');
     }
     expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
     startSession(credentials, profile);
     endFully();
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['signedOut', 'unauthorized', 'expired'] as const)(
+    'should_pass_the_%s_reason_to_session_end_listeners',
+    (reason) => {
+      const listener = vi.fn();
+      const unsubscribe = onSessionEnd(listener);
+      startSession(credentials, profile);
+      const ended = beginEnd();
+      if (ended) finishEnd(ended.epoch, reason);
+      expect(listener).toHaveBeenCalledExactlyOnceWith(reason);
+      unsubscribe();
+    },
+  );
+
+  it('should_run_no_end_listener_for_a_stale_epoch', () => {
+    const listener = vi.fn();
+    const unsubscribe = onSessionEnd(listener);
+    startSession(credentials, profile);
+    const ended = beginEnd();
+    if (ended) finishEnd(ended.epoch - 1, 'expired');
+    expect(listener).not.toHaveBeenCalled();
+    unsubscribe();
+  });
+
+  it('should_run_session_start_listeners_with_the_stored_profile', () => {
+    let tokenWhenCalled: string | null = null;
+    const listener = vi.fn(() => {
+      tokenWhenCalled = getAccessToken();
+    });
+    const unsubscribe = onSessionStart(listener);
+    startSession(credentials, profile);
+    expect(listener).toHaveBeenCalledExactlyOnceWith(profile);
+    // The session is already stored when listeners run.
+    expect(tokenWhenCalled).toBe('fake-access-token-1');
+    unsubscribe();
+    endFully();
+    startSession(credentials, profile);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('should_keep_running_start_listeners_when_one_throws', () => {
+    const second = vi.fn();
+    const unsubscribeFirst = onSessionStart(() => {
+      throw new Error('listener failed');
+    });
+    const unsubscribeSecond = onSessionStart(second);
+    expect(() => startSession(credentials, profile)).not.toThrow();
+    expect(second).toHaveBeenCalledTimes(1);
+    unsubscribeFirst();
+    unsubscribeSecond();
   });
 
   it('should_keep_running_listeners_when_one_throws', () => {
@@ -120,11 +172,11 @@ describe('session store', () => {
     startSession(credentials, profile);
     const ended = beginEnd();
     if (!ended) throw new Error('expected the end to begin');
-    finishEnd(ended.epoch - 1);
+    finishEnd(ended.epoch - 1, 'signedOut');
     const { result } = renderHook(() => useSession());
     expect(result.current.status).toBe('ending');
     act(() => {
-      finishEnd(ended.epoch);
+      finishEnd(ended.epoch, 'signedOut');
     });
     expect(result.current.status).toBe('signedOut');
   });

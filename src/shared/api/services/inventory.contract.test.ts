@@ -12,7 +12,7 @@ import { server } from '@/shared/test/server';
 import { resetSession, startTestSession } from '@/shared/test/session';
 import { ApiError } from '../errors';
 import { setSessionNavigator } from '../unauthorized';
-import { getProduct, listProducts, productPageSchema, productSchema } from './inventory';
+import { getProduct, listProducts, priceOf, productPageSchema, productSchema } from './inventory';
 
 /**
  * Contract tests: the schemas accept exactly what `ecommerce-inventory/README.md` documents
@@ -20,7 +20,15 @@ import { getProduct, listProducts, productPageSchema, productSchema } from './in
  */
 
 const pageFixture = { items: productsFixture, total: 5, limit: 200, offset: 0 };
-const hub = { id: 'SKU-003', name: 'USB-C Hub', availableQuantity: 100 };
+/** The README's priced example (`GET /products/SKU-003`, US-05). */
+const hub = {
+  id: 'SKU-003',
+  name: 'USB-C Hub',
+  availableQuantity: 100,
+  price: { amount: 19.99, currency: 'EUR' },
+};
+/** The README's product without a price. */
+const legacy = { id: 'SKU-LEGACY', name: 'SKU-LEGACY', availableQuantity: 3, price: null };
 
 let navigate: ReturnType<typeof vi.fn<(to: string) => Promise<void>>>;
 
@@ -50,7 +58,26 @@ describe('productSchema', () => {
   });
 
   it('should_strip_extra_fields', () => {
-    expect(productSchema.parse({ ...hub, price: 10 })).toEqual(hub);
+    expect(productSchema.parse({ ...hub, colour: 'grey' })).toEqual(hub);
+  });
+
+  it('should_accept_the_documented_product_without_a_price', () => {
+    expect(productSchema.parse(legacy)).toEqual(legacy);
+  });
+
+  it('should_accept_a_product_from_before_the_price_existed', () => {
+    const withoutPrice = { id: hub.id, name: hub.name, availableQuantity: hub.availableQuantity };
+    expect(productSchema.parse(withoutPrice).price).toBeUndefined();
+  });
+
+  it.each([
+    ['a number', 10],
+    ['a string amount', { amount: '19.99', currency: 'EUR' }],
+    ['a missing currency', { amount: 19.99 }],
+  ])('should_still_parse_a_product_whose_price_is_%s', (_label, price) => {
+    const parsed = productSchema.parse({ ...hub, price });
+    expect(parsed.price).toBeNull();
+    expect(priceOf(parsed)).toBeNull();
   });
 
   it.each([
@@ -72,6 +99,27 @@ describe('productSchema', () => {
     ['a string availableQuantity', { ...hub, availableQuantity: '100' }],
   ])('should_reject_%s', (_label, body) => {
     expect(productSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+describe('priceOf', () => {
+  it('should_read_the_documented_price', () => {
+    expect(priceOf(productSchema.parse(hub))).toEqual({ amount: 19.99, currency: 'EUR' });
+  });
+
+  it('should_give_no_price_for_a_null_or_missing_price', () => {
+    expect(priceOf(legacy)).toBeNull();
+    expect(priceOf({})).toBeNull();
+  });
+
+  it.each([
+    ['zero', { amount: 0, currency: 'EUR' }],
+    ['a negative amount', { amount: -1, currency: 'EUR' }],
+    ['an infinite amount', { amount: Infinity, currency: 'EUR' }],
+    ['an unsupported currency', { amount: 19.99, currency: 'XYZ' }],
+    ['a lower-case currency', { amount: 19.99, currency: 'eur' }],
+  ])('should_give_no_price_for_%s', (_label, price) => {
+    expect(priceOf({ price })).toBeNull();
   });
 });
 

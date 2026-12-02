@@ -259,6 +259,7 @@ function generated(count: number) {
     id: `GEN-${String(index + 1).padStart(3, '0')}`,
     name: `Item ${index + 1}`,
     availableQuantity: 10,
+    price: { amount: 10, currency: 'EUR' },
   }));
 }
 

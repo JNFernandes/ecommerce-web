@@ -57,11 +57,28 @@ const sessionStore = createStore<SessionState>()(() => ({
   abort: null,
 }));
 
-const endListeners = new Set<() => void>();
+/** Why a session ends: the person signed out, a request was refused, or the credentials expired. */
+export type EndReason = 'signedOut' | 'unauthorized' | 'expired';
+
+const endListeners = new Set<(reason: EndReason) => void>();
+const startListeners = new Set<(profile: SessionProfile) => void>();
+
+/** Runs every listener with `value`; one failing listener never stops the others. */
+function notify<T>(listeners: ReadonlySet<(value: T) => void>, value: T, what: string): void {
+  for (const listener of [...listeners]) {
+    try {
+      listener(value);
+    } catch (error) {
+      logger.error(`session ${what} listener failed`, {
+        name: error instanceof Error ? error.name : 'NonError',
+      });
+    }
+  }
+}
 
 /**
  * For `shared/api` only. Starts a session with credentials and the profile Identity confirmed for
- * them, and returns the new epoch.
+ * them, runs the `onSessionStart` listeners with that profile, and returns the new epoch.
  */
 export function startSession(credentials: Credentials, profile: SessionProfile): number {
   const previous = sessionStore.getState();
@@ -74,6 +91,7 @@ export function startSession(credentials: Credentials, profile: SessionProfile):
     epoch,
     abort: new AbortController(),
   });
+  notify(startListeners, profile, 'start');
   return epoch;
 }
 
@@ -106,23 +124,15 @@ export function beginEnd(): { epoch: number; refreshToken: string | null } | nul
 
 /**
  * For `shared/api` only. Second phase of ending the session, once navigation has finished: clears
- * the profile and runs the `onSessionEnd` listeners. Ignored unless `epoch` is the one `beginEnd`
- * returned and the session is still `ending`.
+ * the profile and runs the `onSessionEnd` listeners with `reason`. Ignored unless `epoch` is the
+ * one `beginEnd` returned and the session is still `ending`.
  */
-export function finishEnd(epoch: number): void {
+export function finishEnd(epoch: number, reason: EndReason): void {
   const state = sessionStore.getState();
   if (state.status !== 'ending' || state.epoch !== epoch) return;
   sessionStore.setState({ status: 'signedOut', profile: null });
-  for (const listener of [...endListeners]) {
-    try {
-      listener();
-    } catch (error) {
-      // One failing listener must not stop the others from discarding data.
-      logger.error('session end listener failed', {
-        name: error instanceof Error ? error.name : 'NonError',
-      });
-    }
-  }
+  // One failing listener must not stop the others from discarding data.
+  notify(endListeners, reason, 'end');
 }
 
 /** For `shared/api` only: the bearer token to send. Components never read the token. */
@@ -152,13 +162,25 @@ export function getEpoch(): number {
 }
 
 /**
- * Runs `listener` after every session end (sign-out, 401, expiry), once the view is cleared. The
- * app uses it to cancel and clear the query cache. Returns an unsubscribe function.
+ * Runs `listener` with the reason after every session end (sign-out, 401, expiry), once the view
+ * is cleared. The app uses it to clear the query cache, and the cart on sign-out. Returns an
+ * unsubscribe function.
  */
-export function onSessionEnd(listener: () => void): () => void {
+export function onSessionEnd(listener: (reason: EndReason) => void): () => void {
   endListeners.add(listener);
   return () => {
     endListeners.delete(listener);
+  };
+}
+
+/**
+ * Runs `listener` with the confirmed profile every time a session starts (sign-in, register). The
+ * app uses it to hand the cart to the signed-in user. Returns an unsubscribe function.
+ */
+export function onSessionStart(listener: (profile: SessionProfile) => void): () => void {
+  startListeners.add(listener);
+  return () => {
+    startListeners.delete(listener);
   };
 }
 

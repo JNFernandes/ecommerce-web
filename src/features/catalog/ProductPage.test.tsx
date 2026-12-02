@@ -52,7 +52,7 @@ afterEach(() => {
 });
 
 describe('ProductPage', () => {
-  it('should_show_the_product_name_sku_and_stock', async () => {
+  it('should_show_the_product_name_sku_price_and_stock', async () => {
     server.use(...inventoryHandlers);
     const { container } = renderProduct('/products/SKU-004');
     expect(
@@ -62,7 +62,7 @@ describe('ProductPage', () => {
     expect(screen.getByText('Only 5 left')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(document.title).toBe('27-inch Monitor');
-    expect(screen.queryByText(/€|\$|price/i)).not.toBeInTheDocument();
+    expect(screen.getByText('€229.00')).toBeInTheDocument();
     await expectNoA11yViolations(container);
   });
 
@@ -142,7 +142,15 @@ describe('ProductPage', () => {
 
   it('should_disable_the_stepper_and_button_with_a_reason_when_all_units_are_in_the_cart', async () => {
     server.use(...inventoryHandlers);
-    useCartStore.getState().add({ productId: 'SKU-004', name: '27-inch Monitor', available: 5 }, 5);
+    useCartStore.getState().add(
+      {
+        productId: 'SKU-004',
+        name: '27-inch Monitor',
+        available: 5,
+        unitPrice: { amount: 229, currency: 'EUR' },
+      },
+      5,
+    );
     renderProduct('/products/SKU-004');
     await screen.findByRole('heading', { level: 1, name: '27-inch Monitor' });
     expect(stepper()).toBeDisabled();

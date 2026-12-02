@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiRequest } from '@/shared/api/client';
 import { setSessionNavigator } from '@/shared/api/unauthorized';
 import { clearCart, useCartStore } from '@/shared/store/cart';
-import { onSessionEnd } from '@/shared/store/session';
 import { useUiStore } from '@/shared/store/ui';
 import { expectNoA11yViolations } from '@/shared/test/axe';
 import { identityHandlers, identityUrls } from '@/shared/test/handlers/identity';
@@ -18,6 +17,7 @@ import { resetSession, startTestSession, testAdminProfile } from '@/shared/test/
 import { createQueryClient } from './queryClient';
 import { AppLayout } from './AppLayout';
 import { buildRoutes } from './routes';
+import { wireSession } from './sessionWiring';
 
 function renderShell(path = '/') {
   const router = createMemoryRouter(buildRoutes(), { initialEntries: [path] });
@@ -35,18 +35,14 @@ function navLinks(): string[] {
 
 /**
  * The app as `App.tsx` wires it: a browser router (so `window.location` is the app's location),
- * router navigation for session ends, and the query cache cleared when a session ends.
+ * router navigation for session ends, and the session wiring (query cache, cart owner).
  */
 function renderApp(path: string) {
   window.history.replaceState(null, '', path);
   const router = createBrowserRouter(buildRoutes());
   const queryClient = createQueryClient();
   setSessionNavigator((to) => router.navigate(to, { flushSync: true }));
-  stopListening = onSessionEnd(() => {
-    void queryClient.cancelQueries();
-    queryClient.clear();
-    clearCart();
-  });
+  stopListening = wireSession(queryClient);
   render(
     <QueryClientProvider client={queryClient}>
       <DomRouterProvider router={router} />
@@ -56,7 +52,12 @@ function renderApp(path: string) {
 }
 
 const SESSION_ENDED = 'Your session ended. Sign in to continue.';
-const CART_ITEM = { productId: 'SKU-001', name: 'Wireless Mouse', available: 10 };
+const CART_ITEM = {
+  productId: 'SKU-001',
+  name: 'Wireless Mouse',
+  available: 10,
+  unitPrice: { amount: 24.99, currency: 'EUR' },
+};
 let stopListening: () => void = () => undefined;
 
 beforeEach(() => {

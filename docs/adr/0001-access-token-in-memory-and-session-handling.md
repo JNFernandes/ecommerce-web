@@ -64,3 +64,18 @@ lifetime / 2)`, where `expiresAt = receivedAt + expiresIn × 1000` on the client
   the session has already ended locally; a failure is logged with the status only. Access tokens
   already issued stay valid until they expire (at most 15 minutes, Identity's documented
   behaviour).
+
+## Note (US-03): what a session end clears
+
+- Date: 2026-12-01
+- Status: Accepted (the decision above is unchanged; this records how session ends treat the cart)
+
+- `onSessionEnd` listeners receive the `EndReason` (`signedOut`, `unauthorized` or `expired`),
+  passed by `endSession` through `finishEnd`. The query cache is still cancelled and cleared for
+  every reason.
+- The in-memory cart is emptied on `signedOut` only. After a `401` or an expiry it survives, so a
+  customer sent to sign in mid-checkout finds the same cart when they come back.
+- A new `onSessionStart(profile)` listener hands the cart to the signed-in user (`claim(userId)`
+  in `shared/store/cart`): a visitor's cart or the same user's cart is kept; another user's cart
+  is emptied first, so nobody on a shared device sees someone else's cart. The cart stays
+  memory-only (specs/003-cart-checkout research R11); the wiring is in `src/app/sessionWiring.ts`.

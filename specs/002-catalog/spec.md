@@ -222,6 +222,8 @@ message that all available units are in the cart.
 - **FR-006**: Products MUST NOT show a price, and the sort MUST NOT offer price options, because no
   source documents a price or currency (A-04). No price, currency or placeholder price text is
   shown; adding price display and price sorts is deferred until a price is documented.
+  _Superseded for display by US-03 T075 (2026-12-02): Inventory documents a price since US-05
+  (A-04 resolved), so cards and the product page show it; price sorts are still not offered._
 - **FR-007**: Search MUST match the product name or SKU, case-insensitive, ignoring surrounding
   spaces; "In stock only" MUST keep only products with a known quantity above 0. Search, filter and
   sort MUST be applied to the loaded products in the browser (the server offers none).

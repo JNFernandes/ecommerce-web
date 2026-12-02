@@ -37,6 +37,7 @@ export function ProductGridSkeleton() {
             <Skeleton className="aspect-square w-full rounded-image" />
             <Skeleton className="h-5 w-20" />
             <Skeleton className="h-7 w-3/4" />
+            <Skeleton className="h-7 w-16" />
             <Skeleton className="h-7 w-24 rounded-full" />
             <Skeleton className="h-11 w-full" />
           </div>

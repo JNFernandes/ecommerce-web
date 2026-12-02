@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import type { Product } from '@/shared/api/services/inventory';
+import { priceOf, type Product } from '@/shared/api/services/inventory';
 import { useCartStore, type AddResult } from '@/shared/store/cart';
 import { useUiStore } from '@/shared/store/ui';
 
@@ -8,7 +8,8 @@ const CART_ADD_GROUP = 'cart-add';
 
 /**
  * Adds a product to the in-memory cart and says what happened (specs/002-catalog/contracts/ui.md):
- * "Added to cart" with Undo, or that all available units are already in the cart. The feature's
+ * "Added to cart" with Undo, or that all available units are already in the cart. The line keeps
+ * the product's usable price (`priceOf`, `null` when it has none) as a snapshot (US-03 R4). The feature's
  * only caller of the cart's `add`, so the Shop card and the detail page behave the same.
  */
 export function useAddToCart(): {
@@ -22,7 +23,12 @@ export function useAddToCart(): {
   const addToCart = useCallback(
     (product: Product, quantity = 1): AddResult => {
       const result = add(
-        { productId: product.id, name: product.name, available: product.availableQuantity },
+        {
+          productId: product.id,
+          name: product.name,
+          available: product.availableQuantity,
+          unitPrice: priceOf(product),
+        },
         quantity,
       );
       if (result.status === 'added') {

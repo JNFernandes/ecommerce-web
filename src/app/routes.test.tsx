@@ -1,19 +1,33 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/api/errors';
 import { setSessionNavigator } from '@/shared/api/unauthorized';
 import { setErrorReporter } from '@/shared/lib/errorReport';
+import { formatMoney } from '@/shared/lib/money';
+import { clearCart, useCartStore } from '@/shared/store/cart';
 import { useUiStore } from '@/shared/store/ui';
 import { expectNoA11yViolations } from '@/shared/test/axe';
 import { identityHandlers } from '@/shared/test/handlers/identity';
 import { inventoryHandlers } from '@/shared/test/handlers/inventory';
+import {
+  orderQueryHandlers,
+  PLACED_ORDER_ID,
+  placeOrderHandlers,
+} from '@/shared/test/handlers/orders';
 import { server } from '@/shared/test/server';
-import { resetSession, startTestSession, testAdminProfile } from '@/shared/test/session';
+import {
+  endTestSession,
+  resetSession,
+  startTestSession,
+  testAdminProfile,
+  testCustomerProfile,
+} from '@/shared/test/session';
 import { createQueryClient } from './queryClient';
 import { buildRoutes, styleguideLoader } from './routes';
+import { wireSession } from './sessionWiring';
 
 function renderAt(
   path: string,
@@ -197,6 +211,163 @@ describe('route protection', () => {
     startTestSession();
     renderAt(path);
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+  });
+
+  describe('the order placed screen', () => {
+    const path = `/orders/placed/${PLACED_ORDER_ID}`;
+
+    it('should_send_a_signed_out_visit_through_sign_in_and_back', async () => {
+      server.use(...identityHandlers, orderQueryHandlers.pending().handler);
+      setSessionNavigator(() => Promise.resolve());
+      const { router } = renderAt(path);
+      expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+      expect(locationOf(router)).toBe(`/sign-in?returnTo=${encodeURIComponent(path)}`);
+      await signInThroughTheForm();
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Order placed' }),
+      ).toBeInTheDocument();
+      expect(locationOf(router)).toBe(path);
+    });
+
+    it('should_show_the_placed_order_to_a_signed_in_customer', async () => {
+      startTestSession();
+      server.use(orderQueryHandlers.pending().handler);
+      const { container } = renderAt(path);
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Order placed' }),
+      ).toBeInTheDocument();
+      expect(await screen.findByText('Pending')).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Your orders' })).not.toBeInTheDocument();
+      await expectNoA11yViolations(container);
+    });
+  });
+
+  describe('the cart across sign-in', () => {
+    const mouse = {
+      productId: 'SKU-001',
+      name: 'Wireless Mouse',
+      available: 10,
+      unitPrice: { amount: 24.99, currency: 'EUR' },
+    };
+    const monitor = {
+      productId: 'SKU-004',
+      name: '27-inch Monitor',
+      available: 5,
+      unitPrice: { amount: 229, currency: 'EUR' },
+    };
+    let unwire: () => void = () => undefined;
+
+    afterEach(() => {
+      unwire();
+      unwire = () => undefined;
+      clearCart();
+    });
+
+    function renderWired(path: string) {
+      server.use(...identityHandlers);
+      setSessionNavigator(() => Promise.resolve());
+      const queryClient = createQueryClient();
+      unwire = wireSession(queryClient);
+      const router = createMemoryRouter(buildRoutes(), { initialEntries: [path] });
+      render(
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>,
+      );
+      return router;
+    }
+
+    async function expectTheSameLines() {
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Your cart' }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('spinbutton', { name: 'Quantity of Wireless Mouse' })).toHaveValue(2);
+      expect(screen.getByRole('spinbutton', { name: 'Quantity of 27-inch Monitor' })).toHaveValue(
+        3,
+      );
+    }
+
+    it('should_keep_a_visitors_cart_through_sign_in_and_back_to_the_cart', async () => {
+      useCartStore.getState().add(mouse, 2);
+      useCartStore.getState().add(monitor, 3);
+      const router = renderWired('/cart');
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+      expect(locationOf(router)).toBe('/sign-in?returnTo=%2Fcart');
+      await signInThroughTheForm();
+
+      await expectTheSameLines();
+      expect(locationOf(router)).toBe('/cart');
+      expect(useCartStore.getState().owner).toBe(testCustomerProfile.userId);
+    });
+
+    it('should_place_an_order_from_the_cart_and_open_the_placed_screen', async () => {
+      const placed = placeOrderHandlers.created();
+      server.use(placed.handler, orderQueryHandlers.pending().handler);
+      startTestSession();
+      useCartStore.getState().add(mouse, 2);
+      const router = renderWired('/cart');
+
+      const summary = await screen.findByRole('region', { name: 'Order summary' });
+      const place = within(summary).getByRole('button', { name: 'Place order' });
+      await waitFor(() => {
+        expect(place).toBeEnabled();
+      });
+      await userEvent.click(place);
+
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Order placed' }),
+      ).toBeInTheDocument();
+      expect(locationOf(router)).toBe(`/orders/placed/${PLACED_ORDER_ID}`);
+      expect(
+        await screen.findByText(`Total ${formatMoney({ amount: 39.98, currency: 'EUR' })}`),
+      ).toBeInTheDocument();
+      expect(useCartStore.getState().lines).toEqual([]);
+      expect(placed.requests).toHaveLength(1);
+      expect(placed.requests[0]?.body).toEqual({
+        items: [{ productId: 'SKU-001', quantity: 2, unitPrice: 24.99 }],
+      });
+    });
+
+    it('should_keep_the_cart_through_a_401_while_placing_and_sign_in_again', async () => {
+      const placed = placeOrderHandlers.unauthorized();
+      server.use(placed.handler);
+      startTestSession();
+      useCartStore.getState().add(mouse, 2);
+      useCartStore.getState().add(monitor, 3);
+      const router = renderWired('/cart');
+      setSessionNavigator(async (to) => {
+        await router.navigate(to);
+      });
+
+      const place = await screen.findByRole('button', { name: 'Place order' });
+      await waitFor(() => {
+        expect(place).toBeEnabled();
+      });
+      await userEvent.click(place);
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+      expect(locationOf(router)).toBe('/sign-in?returnTo=%2Fcart');
+      await signInThroughTheForm();
+
+      await expectTheSameLines();
+      expect(locationOf(router)).toBe('/cart');
+      expect(placed.requests).toHaveLength(1);
+    });
+
+    it('should_give_the_same_customer_the_same_cart_after_the_session_expired', async () => {
+      startTestSession();
+      useCartStore.getState().add(mouse, 2);
+      useCartStore.getState().add(monitor, 3);
+      endTestSession('expired');
+      const router = renderWired('/cart');
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+      await signInThroughTheForm();
+
+      await expectTheSameLines();
+      expect(locationOf(router)).toBe('/cart');
+    });
   });
 
   it('should_tell_a_customer_they_have_no_access_to_admin', async () => {
