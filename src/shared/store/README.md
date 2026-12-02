@@ -1,7 +1,7 @@
 # src/shared/store
 
-The in-memory session store (access token, roles, customer id), the small Zustand UI store and the
-in-memory cart. Server state never goes here: it lives in TanStack Query.
+The in-memory session store (access token, roles, customer id), the small Zustand UI store, the
+in-memory cart and the notifications seen marker. Server state never goes here: it lives in TanStack Query.
 
 - `session.ts`: credentials and profile; `onSessionEnd(listener)` passes the `EndReason`
   (`signedOut`, `unauthorized`, `expired`) and `onSessionStart(listener)` passes the confirmed
@@ -17,5 +17,11 @@ in-memory cart. Server state never goes here: it lives in TanStack Query.
 - `ui.ts`: toasts, the sign-in notice and the `checkoutNotice` (`{ kind: 'unconfirmed' }`, set
   when a placement is abandoned mid-request; the cart page shows it until it is dismissed or an
   order is placed).
+- `notificationsSeen.ts`: the session's seen marker for notifications (US-05 research R5):
+  `watermark` (newest `createdAt` seen in the feed, `null` before the feed is first opened),
+  `watermarkIds` (ids at exactly that time) and `openedIds`. Ids and one timestamp only, never
+  text, never browser storage. It belongs to one `userId` (`useSeenMarker`/`getSeenMarker` give
+  another owner an empty marker); `markFeedSeen` never moves the watermark back; the app resets it
+  on every session start and end.
 
 **Allowed imports:** `src/shared/lib`.
