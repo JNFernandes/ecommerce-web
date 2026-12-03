@@ -169,6 +169,11 @@ export const ORDER_DETAILS: readonly OrderDetailMock[] = [
 export interface OrderReadsMockOptions {
   /** The orders `MyOrders` lists, newest first (default: the first three of `ORDER_DETAILS`). */
   readonly listed?: readonly string[];
+  /**
+   * The pending order turns CONFIRMED from its second `OrderDetail` read (default `true`); off
+   * for a spec that cancels it instead (`cancel`).
+   */
+  readonly autoConfirm?: boolean;
 }
 
 interface GraphqlBody {
@@ -183,22 +188,34 @@ const operationOf = (body: GraphqlBody | null): string | undefined =>
 /**
  * Answers `MyOrders`, `PendingOrders` and `OrderDetail` from `ORDER_DETAILS`. The pending order
  * is read as PENDING the first time and as CONFIRMED from its second `OrderDetail` read on (the
- * pending watch then no longer lists it). An unknown id is `null`. Every GraphQL request is
- * recorded with its operation name.
+ * pending watch then no longer lists it), unless `autoConfirm` is off. `cancel(orderId)` makes an
+ * order CANCELLED from then on (the assistant's approved cancellation). An unknown id is `null`.
+ * Every GraphQL request is recorded with its operation name.
  */
 export async function mockOrderReads(
   page: Page,
   {
     listed = [ORDER_IDS.pending, ORDER_IDS.confirmed, ORDER_IDS.explained],
+    autoConfirm = true,
   }: OrderReadsMockOptions = {},
 ) {
   const requests: string[] = [];
+  const cancelled = new Set<string>();
   let pendingReads = 0;
 
-  const current = (order: OrderDetailMock): OrderDetailMock =>
-    order.orderId === ORDER_IDS.pending && pendingReads >= 2
+  const current = (order: OrderDetailMock): OrderDetailMock => {
+    if (cancelled.has(order.orderId)) {
+      return {
+        ...order,
+        status: 'CANCELLED',
+        cancelledAt: '2026-12-03T10:05:00.000Z',
+        cancellationReason: 'Fake: cancelled at the customer request',
+      };
+    }
+    return autoConfirm && order.orderId === ORDER_IDS.pending && pendingReads >= 2
       ? { ...order, status: 'CONFIRMED', confirmedAt: '2026-12-02T09:00:06.000Z' }
       : order;
+  };
   const byId = (orderId: unknown) => ORDER_DETAILS.find((order) => order.orderId === orderId);
   const summaryOf = (order: OrderDetailMock) => ({
     orderId: order.orderId,
@@ -242,5 +259,10 @@ export async function mockOrderReads(
     return route.fallback();
   });
 
-  return { requests };
+  return {
+    requests,
+    cancel: (orderId: string) => {
+      cancelled.add(orderId);
+    },
+  };
 }
