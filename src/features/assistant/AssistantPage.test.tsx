@@ -349,7 +349,7 @@ describe('AssistantPage (US3)', () => {
     store.nextReply(reply());
     const { container } = renderPage();
     await ask('Where is my order?');
-    expect(await screen.findByText(new RegExp(text.replace(/[.?]/g, '\\$&')))).toBeVisible();
+    expect(await screen.findByText(new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))).toBeVisible();
     expect(document.body.textContent).not.toMatch(CODES);
     await expectNoA11yViolations(container);
   });
