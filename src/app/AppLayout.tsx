@@ -7,7 +7,6 @@ import { useCartCount } from '@/shared/store/cart';
 import { hasRole, useSession, type SessionProfile } from '@/shared/store/session';
 import { useUiStore } from '@/shared/store/ui';
 import { AppHeader, type NavItem } from '@/shared/ui/AppHeader';
-import { Dialog } from '@/shared/ui/Dialog';
 import { PageShell } from '@/shared/ui/PageShell';
 import { ToastRegion } from '@/shared/ui/Toast';
 import { BRAND } from './brand';
@@ -28,8 +27,8 @@ function navFor(profile: SessionProfile | null): readonly NavItem[] {
 }
 
 /**
- * Layout of every page: header (with the in-memory cart's count), main content, the assistant
- * placeholder and the toast region. While the next page's chunk
+ * Layout of every page: header (with the in-memory cart's count and, signed in, the "Ask
+ * assistant" link), main content and the toast region. While the next page's chunk
  * loads, the page skeleton replaces the content (after 300 ms); after each navigation, focus moves
  * to the new page's heading.
  */
@@ -41,8 +40,6 @@ export function AppLayout() {
   const loading = navigation.state === 'loading' && navigation.location.pathname !== pathname;
   const { profile } = useSession();
   const { signOut } = useSignOut();
-  const assistantOpen = useUiStore((s) => s.assistantOpen);
-  const setAssistantOpen = useUiStore((s) => s.setAssistantOpen);
   const toasts = useUiStore((s) => s.toasts);
   const dismissToast = useUiStore((s) => s.dismissToast);
   const cartCount = useCartCount();
@@ -56,10 +53,7 @@ export function AppLayout() {
         notificationsHref: '/notifications',
         unreadNotifications: badge.count,
         notificationsAnnouncement: badge.announcement,
-        assistantOpen,
-        onAssistantClick: () => {
-          setAssistantOpen(!assistantOpen);
-        },
+        assistantHref: '/assistant',
       }
     : null;
 
@@ -76,14 +70,6 @@ export function AppLayout() {
       }
     >
       {loading ? <PageSkeleton /> : <Outlet />}
-      <Dialog
-        open={account !== null && assistantOpen}
-        onClose={() => {
-          setAssistantOpen(false);
-        }}
-        title="The assistant isn't available yet"
-        description="It will be added in a later version of the app."
-      />
       <ToastRegion toasts={toasts} onDismiss={dismissToast} />
     </PageShell>
   );

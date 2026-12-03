@@ -113,6 +113,14 @@ export function buildRoutes({ loadStyleguide }: RouteOptions = {}): RouteObject[
           }),
         },
         {
+          // The order assistant (specs/006-assistant-approval): its own chunk, signed in only.
+          path: 'assistant',
+          ErrorBoundary: RouteError,
+          lazy: async () => ({
+            Component: (await import('@/features/assistant/pages')).AssistantPage,
+          }),
+        },
+        {
           element: <RequireRole role="ADMIN" />,
           ErrorBoundary: RouteError,
           children: [

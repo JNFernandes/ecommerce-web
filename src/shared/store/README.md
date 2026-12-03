@@ -1,7 +1,7 @@
 # src/shared/store
 
 The in-memory session store (access token, roles, customer id), the small Zustand UI store, the
-in-memory cart and the notifications seen marker. Server state never goes here: it lives in TanStack Query.
+in-memory cart, the notifications seen marker and the open assistant conversation's id. Server state never goes here: it lives in TanStack Query.
 
 - `session.ts`: credentials and profile; `onSessionEnd(listener)` passes the `EndReason`
   (`signedOut`, `unauthorized`, `expired`) and `onSessionStart(listener)` passes the confirmed
@@ -23,5 +23,10 @@ in-memory cart and the notifications seen marker. Server state never goes here: 
   text, never browser storage. It belongs to one `userId` (`useSeenMarker`/`getSeenMarker` give
   another owner an empty marker); `markFeedSeen` never moves the watermark back; the app resets it
   on every session start and end (ADR 0006).
+- `assistant.ts`: the open assistant conversation's id (`conversationId`, `openConversation`,
+  `closeConversation`; specs/006-assistant-approval R3). Memory only, never browser storage, never
+  message text (the conversation is server state in TanStack Query). The app resets it with
+  `resetAssistantConversation()` on every session start and end, so nothing passes from one person
+  to the next.
 
 **Allowed imports:** `src/shared/lib`.

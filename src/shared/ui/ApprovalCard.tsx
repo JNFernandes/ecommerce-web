@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type Ref } from 'react';
 import { cn } from '@/shared/lib/cn';
-import { formatTime } from '@/shared/lib/time';
+import { formatCountdown, formatTime } from '@/shared/lib/time';
+import { useNow } from '@/shared/lib/useNow';
 import { Button } from './Button';
 import { AlertIcon, CheckIcon, ClockIcon, InfoIcon } from './icons';
 
@@ -9,79 +10,130 @@ export interface ApprovalSummaryItem {
   readonly value: ReactNode;
 }
 
-/** How a decided card ended. `neutral` covers declined and expired: never shown as an error. */
+/** Where a card is: only `waiting` accepts a decision (specs/006-assistant-approval R8). */
+export type ApprovalPhase = 'waiting' | 'sending' | 'checking' | 'failed' | 'closed';
+
+/**
+ * How a closed card ended. `neutral` covers declined and expired, `warning` an uncertain result:
+ * no outcome is ever shown as an error.
+ */
 export interface ApprovalOutcome {
-  readonly tone: 'done' | 'neutral' | 'failed';
+  readonly tone: 'done' | 'neutral' | 'warning';
   readonly text: string;
 }
 
+/** A decision that could not be sent, shown in `failed` with a way to retry. */
+export interface ApprovalError {
+  readonly text: string;
+  readonly reference?: string | undefined;
+  readonly retryLabel?: string | undefined;
+  readonly onRetry?: (() => void) | undefined;
+}
+
+/** The outcome of a card closed by its expiry, built in. */
+const APPROVAL_EXPIRED_OUTCOME: ApprovalOutcome = {
+  tone: 'neutral',
+  text: 'Not approved. Nothing was changed.',
+};
+
 export interface ApprovalCardProps {
-  /** Names the action and its target, e.g. "Cancel order 3f2a…". */
+  /** Names the action, e.g. "Cancel order". */
   readonly title: string;
   /** The exact details from the `approval.required` event. */
   readonly summary: readonly ApprovalSummaryItem[];
-  /** ISO 8601 expiry from the event. */
+  /** Extra words under the title, e.g. for an action the page cannot describe. */
+  readonly description?: ReactNode;
+  /** ISO 8601 expiry from the event; unparsable means already expired. */
   readonly expiresAt: string;
-  /** The destructive action, e.g. "Cancel order". */
+  /** The destructive action, e.g. "Approve cancellation". */
   readonly approveLabel: string;
-  /** The neutral choice, e.g. "Keep order". */
+  /** The neutral choice, e.g. "Keep the order". */
   readonly declineLabel: string;
-  readonly onApprove: () => void;
+  /** Omit to show only the decline button (an action the page cannot describe). */
+  readonly onApprove?: (() => void) | undefined;
   readonly onDecline: () => void;
-  /** Set once the decision is known (or `approval.resolved` arrived); closes the card. */
-  readonly outcome?: ApprovalOutcome | undefined;
-  /** Clock, injectable for tests. */
-  readonly now?: () => number;
+  /** Called once when the countdown reaches zero while the card is waiting. */
+  readonly onExpire: () => void;
+  readonly phase: ApprovalPhase;
+  /** Shown in `closed`; the built-in expired outcome when none is given. */
+  readonly outcome?: ApprovalOutcome | null | undefined;
+  /** Shown in `failed`. */
+  readonly error?: ApprovalError | null | undefined;
+  /** Receives the outcome line, focusable with `tabIndex={-1}` (FR-022). */
+  readonly outcomeRef?: Ref<HTMLParagraphElement> | undefined;
+  /** Clock source for tests; defaults to `useNow(1000)`. */
+  readonly now?: number | undefined;
   readonly className?: string;
 }
 
 const OUTCOME_STYLE = {
-  done: { classes: 'bg-spruce-tint text-spruce', icon: <CheckIcon className="size-4" /> },
-  neutral: { classes: 'bg-bone text-ink', icon: <InfoIcon className="size-4" /> },
-  failed: { classes: 'bg-brick-tint text-brick-text', icon: <AlertIcon className="size-4" /> },
+  done: { classes: 'bg-spruce-tint text-spruce', icon: <CheckIcon className="size-4 shrink-0" /> },
+  neutral: { classes: 'bg-bone text-ink', icon: <InfoIcon className="size-4 shrink-0" /> },
+  warning: {
+    classes: 'bg-amber-tint text-amber-text',
+    icon: <AlertIcon className="size-4 shrink-0" />,
+  },
 } as const;
 
-const EXPIRED: ApprovalOutcome = { tone: 'neutral', text: 'Not approved: this request expired.' };
-
-function useExpired(expiresAt: string, now: () => number): boolean {
-  const deadline = new Date(expiresAt).getTime();
-  const [expired, setExpired] = useState(() => !(deadline > now()));
-  useEffect(() => {
-    if (expired) return undefined;
-    const timer = setTimeout(
-      () => {
-        setExpired(true);
-      },
-      Math.min(deadline - now(), 2_147_483_647),
-    );
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [deadline, expired, now]);
-  return expired;
-}
+const ONE_MINUTE_MS = 60_000;
 
 /**
- * An action proposed by the assistant that needs the customer's explicit decision (principle
- * III, ADR 0004). Shows what will happen and when the request expires; only its buttons decide.
- * Single use: after a click, the expiry or an outcome, both buttons are disabled for good.
+ * An action proposed by the assistant that needs the customer's explicit decision (principle III,
+ * ADR 0004). Controlled: the owner moves it through its `phase`. Only its buttons decide, they are
+ * enabled only in `waiting`, and an internal latch makes two clicks in one frame one decision.
+ * The countdown is computed from `expiresAt` on each tick, so it stays right in a background tab;
+ * the digits are hidden from assistive technology, which gets the stable expiry time and one
+ * polite warning at one minute. The expiry is essential to the action (WCAG 2.2.1 exception).
  */
 export function ApprovalCard({
   title,
   summary,
+  description,
   expiresAt,
   approveLabel,
   declineLabel,
   onApprove,
   onDecline,
+  onExpire,
+  phase,
   outcome,
-  now = Date.now,
+  error,
+  outcomeRef,
+  now,
   className,
 }: ApprovalCardProps) {
-  const [decided, setDecided] = useState(false);
-  const expired = useExpired(expiresAt, now);
-  const closed = decided || expired || outcome !== undefined;
-  const shown = outcome ?? (expired && !decided ? EXPIRED : undefined);
+  const ticked = useNow(1000);
+  const current = now ?? ticked;
+  const deadline = Date.parse(expiresAt);
+  const remaining = Number.isNaN(deadline) ? 0 : deadline - current;
+  const expired = remaining <= 0;
+  const waiting = phase === 'waiting';
+
+  const latch = useRef(false);
+  useEffect(() => {
+    if (phase === 'waiting') latch.current = false;
+  }, [phase]);
+
+  const expiredOnce = useRef(false);
+  const onExpireRef = useRef(onExpire);
+  useEffect(() => {
+    onExpireRef.current = onExpire;
+  }, [onExpire]);
+  useEffect(() => {
+    if (!waiting || !expired || expiredOnce.current) return;
+    expiredOnce.current = true;
+    onExpireRef.current();
+  }, [waiting, expired]);
+
+  const decide = (handler: () => void) => () => {
+    if (latch.current) return;
+    latch.current = true;
+    handler();
+  };
+
+  const enabled = waiting && !expired;
+  const shown = phase === 'closed' ? (outcome ?? APPROVAL_EXPIRED_OUTCOME) : null;
+  const lastMinute = waiting && !expired && remaining <= ONE_MINUTE_MS;
 
   return (
     <section
@@ -94,47 +146,84 @@ export function ApprovalCard({
       <div className="flex flex-col gap-1">
         <p className="text-sm font-medium text-ink-soft">Proposed by the assistant</p>
         <h3 className="text-lg font-semibold text-ink">{title}</h3>
+        {description ? <div className="text-base text-ink">{description}</div> : null}
       </div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-base">
-        {summary.map((item) => (
-          <div key={item.label} className="contents">
-            <dt className="text-ink-soft">{item.label}</dt>
-            <dd className="text-ink">{item.value}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="flex items-center gap-2 text-sm text-ink-soft">
-        <ClockIcon className="size-4" />
-        <span>
-          {expired ? 'Expired at ' : 'Expires at '}
-          <time dateTime={expiresAt}>{formatTime(expiresAt)}</time>
-        </span>
+      {summary.length > 0 ? (
+        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-base">
+          {summary.map((item) => (
+            <div key={item.label} className="contents">
+              <dt className="text-ink-soft">{item.label}</dt>
+              <dd className="min-w-0 text-ink">{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {phase === 'closed' ? null : (
+        <p className="flex items-center gap-2 text-sm text-ink-soft">
+          <ClockIcon className="size-4 shrink-0" />
+          <span aria-hidden="true" className="font-semibold text-ink tabular-nums">
+            Time left {formatCountdown(remaining)}
+          </span>
+          <span className="sr-only">
+            Expires at <time dateTime={expiresAt}>{formatTime(expiresAt)}</time>
+          </span>
+        </p>
+      )}
+      <p role="status" className="sr-only">
+        {lastMinute ? 'One minute left to decide.' : ''}
       </p>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="danger"
-          disabled={closed}
-          onClick={() => {
-            setDecided(true);
-            onApprove();
-          }}
-        >
-          {approveLabel}
-        </Button>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        {onApprove ? (
+          <Button
+            variant="danger"
+            disabled={!enabled}
+            onClick={decide(onApprove)}
+            className="w-full sm:w-auto"
+          >
+            {approveLabel}
+          </Button>
+        ) : null}
         <Button
           variant="neutral"
-          disabled={closed}
-          onClick={() => {
-            setDecided(true);
-            onDecline();
-          }}
+          disabled={!enabled}
+          onClick={decide(onDecline)}
+          className="w-full sm:w-auto"
         >
           {declineLabel}
         </Button>
       </div>
-      <div role="status" aria-live="polite">
+      {phase === 'failed' && error ? (
+        <div
+          role="alert"
+          className="flex flex-col items-start gap-2 rounded-panel border-l-4 border-brick bg-brick-tint p-4"
+        >
+          <p className="flex items-start gap-2 font-semibold text-ink">
+            <AlertIcon className="mt-px size-5 shrink-0 text-brick-text" />
+            {error.text}
+          </p>
+          {error.reference ? (
+            <p className="text-sm text-ink">
+              Reference <code className="font-sans select-all">{error.reference}</code>
+            </p>
+          ) : null}
+          {error.onRetry ? (
+            <Button variant="outline" onClick={error.onRetry}>
+              {error.retryLabel ?? 'Retry'}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      <div role="status">
+        {phase === 'checking' ? (
+          <p className="flex items-center gap-2 text-sm text-ink-soft">
+            <ClockIcon className="size-4 shrink-0" />
+            Checking what happened…
+          </p>
+        ) : null}
         {shown ? (
           <p
+            ref={outcomeRef}
+            tabIndex={-1}
             className={cn(
               'flex items-center gap-2 rounded-control px-3 py-2 text-sm font-medium',
               OUTCOME_STYLE[shown.tone].classes,

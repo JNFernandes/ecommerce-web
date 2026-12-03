@@ -1,6 +1,6 @@
 import { getSessionSignal } from '@/shared/store/session';
 import { buildHeaders, send } from './client';
-import { ApiError } from './errors';
+import { ApiError, REQUEST_ID_HEADER } from './errors';
 
 /** One server-sent event as framed on the wire. */
 export interface SseMessage {
@@ -67,6 +67,11 @@ export interface SseRequest {
   readonly timeoutMs?: number;
   /** Longest silence allowed while streaming; the server sends keep-alives every 15 s. */
   readonly idleTimeoutMs?: number;
+  /**
+   * Called once when the response is a valid event stream, before the first message, with the
+   * response's `X-Request-Id` (a reference for failures reported later in the stream).
+   */
+  readonly onOpen?: (info: { requestId: string | undefined }) => void;
 }
 
 /**
@@ -121,6 +126,7 @@ export async function streamSse(path: string, request: SseRequest): Promise<void
         messageKey: 'invalidResponse',
       });
     }
+    request.onOpen?.({ requestId: response.headers.get(REQUEST_ID_HEADER) ?? undefined });
 
     const idleMs = request.idleTimeoutMs ?? 45_000;
     const armIdle = () => {

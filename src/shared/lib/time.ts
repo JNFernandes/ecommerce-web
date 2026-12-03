@@ -67,3 +67,13 @@ export function formatRelativeTime(iso: string | null, nowMs: number): string {
   if (elapsed < 7 * DAY_MS) return relativeFormat.format(-Math.floor(elapsed / DAY_MS), 'day');
   return dateFormat.format(date);
 }
+
+/**
+ * A countdown as `m:ss` ("9:41" for 581 000 ms), rounded up to the whole second so "0:00" shows
+ * only once the time is up. Zero, negative and non-finite input give "0:00".
+ */
+export function formatCountdown(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return '0:00';
+  const seconds = Math.ceil(ms / 1000);
+  return `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, '0')}`;
+}

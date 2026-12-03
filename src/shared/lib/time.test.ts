@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formatDate, formatDateTime, formatRelativeTime, formatTime, isToday } from './time';
+import {
+  formatCountdown,
+  formatDate,
+  formatDateTime,
+  formatRelativeTime,
+  formatTime,
+  isToday,
+} from './time';
 
 const NOW = '2026-12-02T12:00:00.000Z';
 const dateOnly = new Intl.DateTimeFormat(undefined, {
@@ -94,5 +101,20 @@ describe('formatRelativeTime', () => {
 
   it.each([null, '', 'not-a-date'])('should_show_a_dash_for_%j', (iso) => {
     expect(formatRelativeTime(iso, now)).toBe('—');
+  });
+});
+
+describe('formatCountdown', () => {
+  it.each([
+    [581_000, '9:41'],
+    [60_000, '1:00'],
+    [59_999, '1:00'],
+    [1_000, '0:01'],
+    [1, '0:01'],
+    [0, '0:00'],
+    [-5_000, '0:00'],
+    [Number.NaN, '0:00'],
+  ])('should_format_%d_ms_as_%s', (ms, text) => {
+    expect(formatCountdown(ms)).toBe(text);
   });
 });

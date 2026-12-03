@@ -27,13 +27,11 @@ export type SignInNotice =
 export type CheckoutNotice = { readonly kind: 'unconfirmed' };
 
 interface UiState {
-  readonly assistantOpen: boolean;
   readonly toasts: readonly ToastMessage[];
   /** Shown once by the sign-in screen, which clears it when it unmounts. */
   readonly signInNotice: SignInNotice | null;
   /** Shown by the cart page until dismissed or until an order is placed. */
   readonly checkoutNotice: CheckoutNotice | null;
-  setAssistantOpen: (open: boolean) => void;
   /** Queues a toast (replacing queued ones of the same `group`) and returns its id. */
   pushToast: (toast: Omit<ToastMessage, 'id'>) => number;
   dismissToast: (id: number) => void;
@@ -50,13 +48,9 @@ let nextToastId = 1;
  * stays in TanStack Query and is never copied here.
  */
 export const useUiStore = create<UiState>()((set) => ({
-  assistantOpen: false,
   toasts: [],
   signInNotice: null,
   checkoutNotice: null,
-  setAssistantOpen: (open) => {
-    set({ assistantOpen: open });
-  },
   pushToast: (toast) => {
     const id = nextToastId++;
     set((state) => ({

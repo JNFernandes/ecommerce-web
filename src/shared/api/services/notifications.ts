@@ -11,6 +11,13 @@ export const notificationsPaths = {
   one: (id: string) => `/notifications/${encodeURIComponent(id)}`,
 } as const;
 
+/**
+ * The root of every TanStack Query key that holds Notifications data. The notifications feature's
+ * key factory builds on it, so another feature (the assistant, after a cancellation) can
+ * invalidate every notifications read without importing that feature.
+ */
+export const NOTIFICATIONS_QUERY_ROOT = ['notifications'] as const;
+
 /** Notification types documented by Notifications; any other value renders a neutral fallback. */
 export const NOTIFICATION_TYPES = [
   'ORDER_RECEIVED',

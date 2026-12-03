@@ -16,8 +16,7 @@ function account(overrides: Partial<Account> = {}): Account {
     onSignOut: vi.fn(),
     notificationsHref: '/notifications',
     unreadNotifications: 3,
-    assistantOpen: false,
-    onAssistantClick: vi.fn(),
+    assistantHref: '/assistant',
     ...overrides,
   };
 }
@@ -48,10 +47,9 @@ describe('AppHeader', () => {
       'href',
       '/notifications',
     );
-    expect(screen.getByRole('button', { name: 'Assistant' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
+    const assistant = screen.getByRole('link', { name: 'Ask assistant' });
+    expect(assistant).toHaveAttribute('href', '/assistant');
+    expect(assistant).not.toHaveAttribute('aria-current');
     expect(screen.getByRole('link', { name: 'Cart, 1 item' })).toHaveAttribute('href', '/cart');
     const avatar = screen.getByRole('button', {
       name: 'Account menu for Ada Lovelace, initials AL',
@@ -74,14 +72,14 @@ describe('AppHeader', () => {
     expect(screen.getByRole('link', { name: 'Cart' })).toBeInTheDocument();
   });
 
-  it('should_toggle_the_assistant', async () => {
-    const signedIn = account({ assistantOpen: true });
-    const { ui } = header({ account: signedIn });
-    renderWithRouter(ui);
-    const button = screen.getByRole('button', { name: 'Assistant' });
-    expect(button).toHaveAttribute('aria-expanded', 'true');
-    await userEvent.click(button);
-    expect(signedIn.onAssistantClick).toHaveBeenCalledTimes(1);
+  it('should_mark_the_ask_assistant_link_current_on_the_assistant_page', async () => {
+    const { ui } = header();
+    const { container } = renderWithRouter(ui, '/assistant');
+    const link = screen.getByRole('link', { name: 'Ask assistant' });
+    expect(link).toHaveAttribute('aria-current', 'page');
+    expect(link).toHaveClass('min-h-11', 'min-w-11');
+    expect(within(link).getByText('Ask assistant')).toHaveClass('sr-only', 'sm:not-sr-only');
+    await expectNoA11yViolations(container);
   });
 
   it('should_sign_out_from_the_avatar_menu', async () => {
@@ -103,7 +101,7 @@ describe('AppHeader', () => {
     expect(within(nav).getByRole('link', { name: 'Shop' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
     expect(screen.queryByRole('link', { name: /Notifications/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Ask assistant' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Cart, 1 item' })).toHaveAttribute('href', '/cart');
     expect(screen.queryByRole('button', { name: /Account menu/ })).not.toBeInTheDocument();
     await expectNoA11yViolations(container);
@@ -158,13 +156,12 @@ describe('AppHeader notifications', () => {
     expect(message).toHaveClass('sr-only');
   });
 
-  it('should_keep_every_other_control_working_without_a_count', async () => {
+  it('should_keep_every_other_control_working_without_a_count', () => {
     const signedIn = account({ unreadNotifications: null });
     const { ui } = header({ account: signedIn });
     renderWithRouter(ui);
     expect(screen.getByRole('link', { name: 'Cart, 1 item' })).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Assistant' }));
-    expect(signedIn.onAssistantClick).toHaveBeenCalledOnce();
+    expect(screen.getByRole('link', { name: 'Ask assistant' })).toBeVisible();
     expect(
       screen.getByRole('button', { name: 'Account menu for Ada Lovelace, initials AL' }),
     ).toBeVisible();
