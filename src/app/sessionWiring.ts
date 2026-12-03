@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { clearCart, useCartStore } from '@/shared/store/cart';
+import { resetSeenMarker } from '@/shared/store/notificationsSeen';
 import { onSessionEnd, onSessionStart } from '@/shared/store/session';
 
 /**
@@ -9,7 +10,9 @@ import { onSessionEnd, onSessionStart } from '@/shared/store/session';
  *   loaded for that session is shown again;
  * - only a sign-out empties the cart; after a `401` or an expiry it is kept for the same user;
  * - every session start hands the cart to the signed-in user (`claim`), which keeps a visitor's or
- *   the same user's cart and empties another user's.
+ *   the same user's cart and empties another user's;
+ * - every session start and end forgets which notifications were seen (specs/005-notifications
+ *   R5), so "new" starts over and nothing passes from one person to the next.
  *
  * Returns a function that undoes the wiring (for tests).
  */
@@ -18,9 +21,11 @@ export function wireSession(queryClient: QueryClient): () => void {
     void queryClient.cancelQueries();
     queryClient.clear();
     if (reason === 'signedOut') clearCart();
+    resetSeenMarker();
   });
   const stopStart = onSessionStart((profile) => {
     useCartStore.getState().claim(profile.userId);
+    resetSeenMarker();
   });
   return () => {
     stopEnd();

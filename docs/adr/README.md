@@ -11,6 +11,7 @@ and marked as superseded by the newer one.
 | [0003](0003-design-tokens-and-tailwind.md)                     | Design tokens and Tailwind                            | Accepted                                            |
 | 0004                                                           | Approval UX for assistant actions                     | Reserved: written with the assistant approval story |
 | [0005](0005-polling-for-live-order-status.md)                  | Polling for live order status                         | Accepted                                            |
+| [0006](0006-session-only-new-notifications.md)                 | Session-only "new" notifications                      | Accepted                                            |
 
 ## Template
 

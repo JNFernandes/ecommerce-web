@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router';
 import { cn } from '@/shared/lib/cn';
+import { BADGE_MAX, badgeLabel } from '@/shared/lib/notifications';
 import { AvatarMenu } from './AvatarMenu';
 import { BellIcon, CartIcon, ChatIcon } from './icons';
 
@@ -16,7 +17,10 @@ export interface HeaderAccount {
   readonly initials: string;
   readonly onSignOut: () => void;
   readonly notificationsHref: string;
-  readonly unreadNotifications: number;
+  /** New notifications; `null` while unknown (loading, no customer, error): no badge. */
+  readonly unreadNotifications: number | null;
+  /** Polite announcement of arrivals ("1 new notification"), set by the badge on a rise only. */
+  readonly notificationsAnnouncement?: string;
   readonly assistantOpen: boolean;
   readonly onAssistantClick: () => void;
 }
@@ -44,14 +48,17 @@ export interface AppHeaderProps {
 const iconButton =
   'relative inline-flex size-11 items-center justify-center rounded-control text-ink hover:bg-bone';
 
-function CountBadge({ count }: { readonly count: number }) {
-  if (count <= 0) return null;
+/** The cart badge shows numbers up to 99. */
+const CART_MAX = 99;
+
+function CountBadge({ count, max }: { readonly count: number | null; readonly max: number }) {
+  if (count === null || count <= 0) return null;
   return (
     <span
       aria-hidden="true"
       className="absolute top-1 right-1 inline-flex min-w-5 items-center justify-center rounded-full bg-spruce px-1 text-xs font-semibold text-paper"
     >
-      {count > 99 ? '99+' : count}
+      {count > max ? `${String(max)}+` : count}
     </span>
   );
 }
@@ -85,14 +92,15 @@ function CartLink({ cart }: { readonly cart: HeaderCart }) {
   return (
     <Link to={cart.href} className={iconButton} aria-label={cartLabel(cart.count)}>
       <CartIcon />
-      <CountBadge count={cart.count} />
+      <CountBadge count={cart.count} max={CART_MAX} />
     </Link>
   );
 }
 
 /**
  * The app header: wordmark, primary navigation (the current page carries `aria-current`) and the
- * cart link with its count, for everyone. Signed in, it adds notifications with an unread badge,
+ * cart link with its count, for everyone. Signed in, it adds notifications with a new-count badge
+ * ("9+" above 9) and a polite announcement of arrivals,
  * the assistant toggle and the avatar menu; signed out, a "Sign in" link. Counts are part of each
  * control's accessible name, so the badge is never the only signal, and cart count changes are
  * announced politely.
@@ -137,11 +145,14 @@ export function AppHeader({
               <Link
                 to={account.notificationsHref}
                 className={iconButton}
-                aria-label={countLabel('Notifications', account.unreadNotifications, 'unread')}
+                aria-label={badgeLabel(account.unreadNotifications)}
               >
                 <BellIcon />
-                <CountBadge count={account.unreadNotifications} />
+                <CountBadge count={account.unreadNotifications} max={BADGE_MAX} />
               </Link>
+              <span role="status" className="sr-only">
+                {account.notificationsAnnouncement ?? ''}
+              </span>
               <button
                 type="button"
                 className={cn(iconButton, account.assistantOpen && 'bg-spruce-tint text-spruce')}

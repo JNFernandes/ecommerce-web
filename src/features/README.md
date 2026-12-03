@@ -9,7 +9,7 @@ One folder per feature (`auth`, `catalog`, `cart`, `checkout`, `orders`, `notifi
 - **Forbidden:** another feature (move shared code to `src/shared`), `src/app`.
 - Each feature has exactly one TanStack Query key factory.
 
-Features so far (US-01 to US-04):
+Features so far (US-01 to US-05):
 
 - `auth`: sign-in and register screens, `useSignOut`, the `authKeys` factory. The screens are
   exported from `auth/pages` (loaded lazily by the router) and the hooks from `auth/index`, so
@@ -34,7 +34,14 @@ Features so far (US-01 to US-04):
   `useProductNames`, `useOrderNotices` for the explanation, reason and refund, `useOrderAgain`),
   both exported lazily from `orders/pages`; `useStatusAnnouncements` feeds each page's polite
   status region. The `ordersKeys` factory is the only export of `orders/index`.
-- `notifications`: a signed-in placeholder page (empty state).
+- `notifications` (US-05): the eager `notifications/index` exports only `useNotificationBadge`
+  (the header count from the shared 30 s head read, ADR 0006) and the `notificationsKeys` factory,
+  so the app layout can show the badge without the screens; `notifications/pages` (lazy) exports
+  `NotificationsPage` (`useNotificationsFeed`: infinite feed whose first page is the head read,
+  "New" markers from the session's seen marker, arrivals merged at the top by `lib/mergeHead`, the
+  All / Order updates filter of `useFeedFilter` kept in `?filter=`) and `NotificationDetailPage`
+  (`useNotification`: UUID check, customer scoping, one not-found state, cached rows shown at
+  once). `useOpenNotification` notes the entry before opening a detail so Back returns focus.
 - `admin`: the administrators-only placeholder page, in its own chunk.
 - `catalog` (US-02): the Shop (home page) and the product detail page, the `catalogKeys` factory.
   The screens are exported from `catalog/pages` (lazy) and the key factory from `catalog/index`.

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formatDate, formatDateTime, formatTime, isToday } from './time';
+import { formatDate, formatDateTime, formatRelativeTime, formatTime, isToday } from './time';
 
 const NOW = '2026-12-02T12:00:00.000Z';
 const dateOnly = new Intl.DateTimeFormat(undefined, {
@@ -56,5 +56,43 @@ describe('isToday', () => {
 
   it.each([null, '', 'not-a-date'])('should_be_false_for_%s', (iso) => {
     expect(isToday(iso)).toBe(false);
+  });
+});
+
+describe('formatRelativeTime', () => {
+  const now = Date.parse(NOW);
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+
+  it('should_say_just_now_under_a_minute', () => {
+    expect(formatRelativeTime(ago(0), now)).toBe('just now');
+    expect(formatRelativeTime(ago(59_999), now)).toBe('just now');
+  });
+
+  it('should_say_just_now_for_a_time_in_the_future', () => {
+    expect(formatRelativeTime(ago(-120_000), now)).toBe('just now');
+  });
+
+  it('should_count_minutes', () => {
+    expect(formatRelativeTime(ago(60_000), now)).toBe('1 minute ago');
+    expect(formatRelativeTime(ago(5 * 60_000 + 30_000), now)).toBe('5 minutes ago');
+  });
+
+  it('should_count_hours', () => {
+    expect(formatRelativeTime(ago(3_600_000), now)).toBe('1 hour ago');
+    expect(formatRelativeTime(ago(23 * 3_600_000), now)).toBe('23 hours ago');
+  });
+
+  it('should_count_days_up_to_six', () => {
+    expect(formatRelativeTime(ago(86_400_000), now)).toBe('yesterday');
+    expect(formatRelativeTime(ago(6 * 86_400_000), now)).toBe('6 days ago');
+  });
+
+  it('should_show_the_date_from_seven_days', () => {
+    const iso = ago(7 * 86_400_000);
+    expect(formatRelativeTime(iso, now)).toBe(formatDate(iso));
+  });
+
+  it.each([null, '', 'not-a-date'])('should_show_a_dash_for_%j', (iso) => {
+    expect(formatRelativeTime(iso, now)).toBe('—');
   });
 });

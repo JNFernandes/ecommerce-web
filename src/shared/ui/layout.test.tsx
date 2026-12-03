@@ -109,14 +109,65 @@ describe('AppHeader', () => {
     await expectNoA11yViolations(container);
   });
 
-  it('should_cap_large_counts_and_pluralise', () => {
+  it('should_cap_the_cart_at_99_and_pluralise', () => {
     const { ui } = header({
-      account: account({ unreadNotifications: 150 }),
-      cart: { href: '/cart', count: 2 },
+      account: account({ unreadNotifications: 0 }),
+      cart: { href: '/cart', count: 150 },
     });
     renderWithRouter(ui);
     expect(screen.getByText('99+')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Cart, 2 items' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Cart, 150 items' })).toBeInTheDocument();
+  });
+});
+
+describe('AppHeader notifications', () => {
+  it.each([null, 0])('should_show_no_badge_for_%j', (count) => {
+    const { ui } = header({
+      account: account({ unreadNotifications: count }),
+      cart: { href: '/cart', count: 0 },
+    });
+    renderWithRouter(ui);
+    const bell = screen.getByRole('link', { name: 'Notifications' });
+    expect(bell).toHaveAttribute('href', '/notifications');
+    expect(bell.querySelector('[aria-hidden="true"]:not(svg)')).toBeNull();
+  });
+
+  it('should_show_the_count_with_the_count_in_the_name', async () => {
+    const { ui } = header({ account: account({ unreadNotifications: 3 }) });
+    const { container } = renderWithRouter(ui);
+    const bell = screen.getByRole('link', { name: 'Notifications, 3 unread' });
+    const badge = within(bell).getByText('3');
+    expect(badge).toHaveAttribute('aria-hidden', 'true');
+    await expectNoA11yViolations(container);
+  });
+
+  it('should_show_9_plus_when_more_than_9_notifications_are_new', () => {
+    const { ui } = header({ account: account({ unreadNotifications: 10 }) });
+    renderWithRouter(ui);
+    const bell = screen.getByRole('link', { name: 'Notifications, more than 9 unread' });
+    expect(within(bell).getByText('9+')).toBeInTheDocument();
+  });
+
+  it('should_announce_arrivals_politely_in_a_hidden_status', () => {
+    const { ui } = header({
+      account: account({ unreadNotifications: 4, notificationsAnnouncement: '1 new notification' }),
+    });
+    renderWithRouter(ui);
+    const message = screen.getByText('1 new notification');
+    expect(message).toHaveAttribute('role', 'status');
+    expect(message).toHaveClass('sr-only');
+  });
+
+  it('should_keep_every_other_control_working_without_a_count', async () => {
+    const signedIn = account({ unreadNotifications: null });
+    const { ui } = header({ account: signedIn });
+    renderWithRouter(ui);
+    expect(screen.getByRole('link', { name: 'Cart, 1 item' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Assistant' }));
+    expect(signedIn.onAssistantClick).toHaveBeenCalledOnce();
+    expect(
+      screen.getByRole('button', { name: 'Account menu for Ada Lovelace, initials AL' }),
+    ).toBeVisible();
   });
 });
 
@@ -165,7 +216,7 @@ describe('AppHeader cart', () => {
       const [count, setCount] = useState(2);
       return (
         <>
-          <CartHeader count={count} signedIn />
+          <CartHeader count={count} signedIn={false} />
           <button
             type="button"
             onClick={() => {

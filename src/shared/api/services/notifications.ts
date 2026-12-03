@@ -3,7 +3,8 @@ import { apiRequest } from '../client';
 
 /**
  * ecommerce-notifications (`ecommerce-notifications/README.md`): the read-only API behind the
- * gateway at `/api/notifications` (specs/004-my-orders/contracts/notifications-api.md).
+ * gateway at `/api/notifications` (specs/004-my-orders and specs/005-notifications
+ * contracts/notifications-api.md). Only `GET` is ever sent: the API answers `405` to anything else.
  */
 export const notificationsPaths = {
   list: () => '/notifications',
@@ -69,6 +70,23 @@ export function listNotifications(
   const query = params.toString();
   return apiRequest(`${notificationsPaths.list()}${query ? `?${query}` : ''}`, {
     schema: notificationsPageSchema,
+    auth: 'session',
+    signal: options.signal,
+  });
+}
+
+/**
+ * `GET /api/notifications/{id}` with the session token, the id encoded in the path: a safe and
+ * abortable read with the default timeout. An unknown id and another customer's notification
+ * answer the same `404` (`notFound`); a malformed id answers `422` (`badRequest`). A `401` runs the
+ * central handler; any other failure rejects with an `ApiError`.
+ */
+export function getNotification(
+  id: string,
+  options: { signal?: AbortSignal | undefined } = {},
+): Promise<NotificationItem> {
+  return apiRequest(notificationsPaths.one(id), {
+    schema: notificationItemSchema,
     auth: 'session',
     signal: options.signal,
   });

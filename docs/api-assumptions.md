@@ -33,6 +33,10 @@ Sources read for this list (2026-11-30; Inventory re-read for US-02 on 2026-12-0
 | A-17 | Orders exposes no per-order step history to clients: the read model has only `placedAt`, `confirmedAt`, `cancelledAt`, `status` and `cancellationReason` (`updatedAt` is stored but not in the GraphQL schema). Payment and stock outcomes (`payments.*`, `inventory.*`) are Kafka-only. The order timeline therefore shows Order placed, Waiting, Confirmed or Cancelled, plus Payment refunded when a `PAYMENT_REFUNDED` notification exists; it never shows "payment held", "stock reserved" or "stock rejected" steps.                                                                                                                                                                                                                                                                        | `OrderRail` data for the order detail (US-04)                                                                       | Will Orders (or another read API) expose the payment and stock outcomes per order, with their times?                                                                 | ecommerce-orders                      |
 | A-18 | The number of failure explanations per order is documented inconsistently: `ecommerce-infra/docs/events.md` says the triage worker publishes one result per order and lists the topic as `planned` with no consumer, while `ecommerce-notifications` (README, ADR 0005) records `ORDER_FAILURE_EXPLANATION` as implemented and says a failed order usually gets two. The web shows the most recent `ORDER_FAILURE_EXPLANATION` for the order and customer (the first one of the newest-first list, read once with `limit=20`); when an order turns cancelled while shown, it reads again every 5 s, at most 3 times, until one arrives.                                                                                                                                                           | order detail explanation (US-04)                                                                                    | Which is current? events.md should list Notifications as a consumer of `ai.order-triage-completed` (as ADR 0005 of ecommerce-notifications asks).                    | ecommerce-infra, ecommerce-ai         |
 | A-19 | Order items carry only `productId` (no name or SKU). The web takes it to be the Inventory product id (true for orders placed by the web, US-03, which sends the catalog product id) and looks the name up in the catalog; when the product is unknown it shows a neutral reference ("Product" and the first 8 characters of the id). "Order again" reads the same product id fresh and uses the current catalog price, never the ordered `unitPrice`.                                                                                                                                                                                                                                                                                                                                             | order detail items, Order again (US-04)                                                                             | Will the order read model carry the product name (as ordered)?                                                                                                       | ecommerce-orders                      |
+| A-20 | Notifications keeps **no read state** (`status` is always `SENT`, the simulated email) and the API is read-only (`405` for any method other than `GET`), so there is no way to mark a notification read. "New" is kept in memory for the session only: a notification is new when it was recorded after the newest `createdAt` seen the last time the feed was opened, and was not opened one by one; before the feed is first opened in a session, every notification counts (clarified 2026-12-02). Times are compared from `createdAt` only, never the device clock. Nothing is written to browser storage, so a reload, sign-out or expiry starts over, and another device or tab never shares it.                                                                                            | header badge, "New" markers (US-05)                                                                                 | Will Notifications add a per-customer read state or a mark-as-read endpoint? Then the badge uses it and the memory marker goes.                                      | ecommerce-notifications               |
+| A-21 | Notifications sends **no title**, only `message` (plain text, one line). The web derives each heading from `type` ("Order received", "Order confirmed", "Order cancelled", "Payment refunded", "Cancellation explained"; "Update" for any other value).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | notification list and detail (US-05)                                                                                | Will Notifications add a title or subject field?                                                                                                                     | ecommerce-notifications               |
+| A-22 | `GET /notifications` filters by **one** `type` at a time (an unknown value answers `422`), and every type is about an order. "Order updates" (clarified 2026-12-02: `ORDER_RECEIVED`, `ORDER_CONFIRMED`, `ORDER_CANCELLED`) is therefore applied in the browser to the pages already loaded; when it hides everything loaded while more pages exist, the feed says so and keeps "Load more".                                                                                                                                                                                                                                                                                                                                                                                                      | feed filter (US-05)                                                                                                 | Will the list accept several `type` values (or a category)? Then the filter moves to the server.                                                                     | ecommerce-notifications               |
+| A-23 | `orderId` is documented as a UUID on every notification (README "Response fields", events.md "Notification fields"), without saying it can be `null`. The web's schema still accepts `null` (as in US-04) and shows "View order" only when it is present, so a notification without an order would still render.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `notificationItemSchema`, "View order" (US-04, US-05)                                                               | Can `orderId` ever be `null` or missing?                                                                                                                             | ecommerce-notifications               |
 
 ## Verified Inventory facts (US-02, 2026-12-01)
 
@@ -128,6 +132,52 @@ From `ecommerce-orders/README.md` (GraphQL read path, Who sees what), `ecommerce
   It is linkable to the order through `orderId` (see A-18 for how many there can be).
 - **Other order notification types:** `ORDER_RECEIVED`, `ORDER_CONFIRMED`, `ORDER_CANCELLED`
   (message includes the reason), `PAYMENT_REFUNDED` (with amount and currency).
+
+## Verified Notifications feed facts (US-05, 2026-12-02)
+
+From `ecommerce-notifications/README.md` (HTTP API, Authentication and access, Response fields,
+Errors), `ecommerce-infra/docs/events.md` (Notifications read API) and
+`ecommerce-infra/gateway/dynamic/routes.yml`, for
+[specs/005-notifications](../specs/005-notifications/spec.md). Everything in the US-04 section above
+still holds; this adds what the feed and the badge rely on:
+
+- **Routes:** `GET /api/notifications` and `GET /api/notifications/{id}` (gateway rule
+  `Path(/api/notifications) || PathPrefix(/api/notifications/)`, `/api` stripped). No other
+  notifications path is routed.
+- **Read-only:** no create, update, read/unread, mark-as-read or delete endpoint; any method
+  other than `GET` answers `405`. Deleting notifications is therefore not possible and is not a
+  follow-up (A-20).
+- **Item fields:** `id`, `customerId`, `orderId`, `type`, `channel` (always `email`), `message`,
+  `status` (always `SENT`), `createdAt` (ISO 8601, UTC), `sourceEventId`, plus `suggestedAction`,
+  `source`, `confidence`, `promptVersion` (non-null only for `ORDER_FAILURE_EXPLANATION`,
+  advisory, never shown or used). **No title** (A-21) and **no read state** (A-20).
+- **Types:** `ORDER_RECEIVED`, `ORDER_CONFIRMED`, `ORDER_CANCELLED`, `PAYMENT_REFUNDED`,
+  `ORDER_FAILURE_EXPLANATION`. `message` is plain text on one line (reasons and explanations cut
+  at 500 characters with `…`), not HTML-escaped: render it as text.
+- **Paging and order:** `limit` 1–100 (default 20), `offset` ≥ 0; newest first by `createdAt`
+  desc then `id` desc, stable for an unchanged data set; `total` is exact. Offset paging can shift
+  when new notifications arrive between pages, so the web de-duplicates by `id`.
+- **Filters:** `customerId`, `orderId`, `type` (one value), combined with AND (A-22).
+- **Ownership:** a CUSTOMER sees only their own notifications; a `customerId` filter for another
+  customer returns an empty page; another customer's notification by id answers the **same `404`**
+  as an unknown id (`{"detail": "notification <id> not found"}`). An **ADMIN sees every
+  notification**, so the feed and the badge always send the session's own `customerId` and discard
+  any item with another `customerId`; an account with no `customerId` makes no request.
+- **Errors:** `401` (any invalid or missing token, with `WWW-Authenticate: Bearer`), `403` (valid
+  token without `ADMIN` or `CUSTOMER` + `customerId`), `404` (detail), `422` (unknown `type`,
+  `limit`/`offset` out of range, malformed UUID in a filter or the path), `503` (database or
+  authentication unavailable), `405`. Bodies are `{"detail": ...}` and are never shown (A-03). No
+  request id is documented (A-02), so error states show a reference only if a response happens to
+  carry one.
+- **Malformed ids:** the detail checks that the path id is a UUID before sending anything; a `422`
+  that still comes back is shown as the same "Notification not found" as a `404` and another
+  customer's notification, so nothing reveals whether a notification exists.
+- **What the web relies on, in short:** no title (A-21), no read state and no mark-as-read or
+  delete (A-20, recorded in [ADR 0006](adr/0006-session-only-new-notifications.md)), a single-type
+  filter applied in the browser (A-22), ADMIN tokens scoped in the browser to the session's own
+  `customerId` (above), `orderId` possibly `null` (A-23).
+- **No rate limiting** is documented for this API; the badge refresh (every 30 s while visible)
+  stays well within normal load.
 
 ## Decisions recorded elsewhere
 

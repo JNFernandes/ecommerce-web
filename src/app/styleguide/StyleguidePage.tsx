@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { Alert } from '@/shared/ui/Alert';
 import { ApprovalCard } from '@/shared/ui/ApprovalCard';
+import { AssistantExplanation } from '@/shared/ui/AssistantExplanation';
 import { AppHeader } from '@/shared/ui/AppHeader';
 import { AvatarMenu } from '@/shared/ui/AvatarMenu';
 import { Button } from '@/shared/ui/Button';
+import { BUTTON_VARIANTS, buttonBase } from '@/shared/ui/buttonStyles';
 import { Checkbox } from '@/shared/ui/Checkbox';
 import { Dialog } from '@/shared/ui/Dialog';
 import { EmptyState } from '@/shared/ui/EmptyState';
@@ -23,6 +25,7 @@ import { Tabs } from '@/shared/ui/Tabs';
 import { TextField } from '@/shared/ui/TextField';
 import { Toast } from '@/shared/ui/Toast';
 import { UpdatingIndicator } from '@/shared/ui/UpdatingIndicator';
+import { ChatIcon, CheckIcon, ClockIcon, CrossIcon, InfoIcon, RefundIcon } from '@/shared/ui/icons';
 
 const TOKENS = [
   ['bone', 'bg-bone'],
@@ -57,6 +60,22 @@ const todayAt = (hours: number, minutes: number, seconds = 0) => {
   date.setHours(hours, minutes, seconds, 0);
   return date.toISOString();
 };
+
+/** A 500-character explanation, the longest the platform documents. */
+const LONG_EXPLANATION =
+  'Fake: the card payment was declined by the issuer, so the order was cancelled. '
+    .repeat(7)
+    .slice(0, 500);
+
+/** The icon and word of each notification type (specs/005-notifications R10). */
+const NOTIFICATION_ICONS = [
+  { word: 'Order received', Icon: ClockIcon },
+  { word: 'Order confirmed', Icon: CheckIcon },
+  { word: 'Order cancelled', Icon: CrossIcon },
+  { word: 'Payment refunded', Icon: RefundIcon },
+  { word: 'Cancellation explained', Icon: ChatIcon },
+  { word: 'Update', Icon: InfoIcon },
+] as const;
 
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
   return (
@@ -535,6 +554,28 @@ export function StyleguidePage() {
         </div>
       </Section>
 
+      <Section title="Assistant explanation">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <AssistantExplanation text="Your order was cancelled because the card payment was declined. No money was taken." />
+          <AssistantExplanation text={LONG_EXPLANATION}>
+            <a href="/orders" className={`${buttonBase} ${BUTTON_VARIANTS.outline} self-start`}>
+              View order
+            </a>
+          </AssistantExplanation>
+        </div>
+      </Section>
+
+      <Section title="Notification type icons">
+        <ul className="flex flex-wrap gap-4 text-ink">
+          {NOTIFICATION_ICONS.map(({ word, Icon }) => (
+            <li key={word} className="flex items-center gap-2">
+              <Icon className="size-5 shrink-0" />
+              {word}
+            </li>
+          ))}
+        </ul>
+      </Section>
+
       <Section title="Approval card">
         <div className="grid gap-6 lg:grid-cols-2">
           <ApprovalCard
@@ -625,6 +666,22 @@ export function StyleguidePage() {
               onSignOut: noop,
               notificationsHref: '/notifications',
               unreadNotifications: 0,
+              assistantOpen: false,
+              onAssistantClick: noop,
+            }}
+          />
+          <AppHeader
+            brand="Shop"
+            navLabel="Example, more than 9 new notifications"
+            cart={{ href: '/cart', count: 0 }}
+            nav={[{ to: '/', label: 'Shop' }]}
+            signInHref="/sign-in"
+            account={{
+              name: 'Ada Lovelace',
+              initials: 'AL',
+              onSignOut: noop,
+              notificationsHref: '/notifications',
+              unreadNotifications: 12,
               assistantOpen: false,
               onAssistantClick: noop,
             }}

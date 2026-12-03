@@ -1,9 +1,11 @@
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearCart, useCartStore } from '@/shared/store/cart';
+import { getSeenMarker, markFeedSeen, markOpened } from '@/shared/store/notificationsSeen';
 import type { EndReason } from '@/shared/store/session';
 import {
   endTestSession,
+  testAdminProfile,
   resetSession,
   startTestSession,
   testCustomerProfile,
@@ -81,5 +83,33 @@ describe('wireSession', () => {
     endTestSession('signedOut');
     expect(useCartStore.getState().lines).toEqual([{ ...mouse, quantity: 1 }]);
     unwire = () => undefined;
+  });
+  it.each<EndReason>(['signedOut', 'unauthorized', 'expired'])(
+    'should_forget_the_seen_notifications_when_the_session_ends_with_%s',
+    (reason) => {
+      startTestSession();
+      const owner = testCustomerProfile.userId;
+      markFeedSeen(owner, [{ id: 'n-1', createdAt: '2026-12-02T10:00:00.000Z' }]);
+      markOpened(owner, 'n-2');
+      endTestSession(reason);
+      expect(getSeenMarker(owner).watermark).toBeNull();
+      expect(getSeenMarker(owner).openedIds.size).toBe(0);
+    },
+  );
+
+  it('should_forget_the_seen_notifications_when_a_session_starts', () => {
+    const owner = testCustomerProfile.userId;
+    markFeedSeen(owner, [{ id: 'n-1', createdAt: '2026-12-02T10:00:00.000Z' }]);
+    startTestSession();
+    expect(getSeenMarker(owner).watermark).toBeNull();
+  });
+
+  it('should_show_nothing_seen_by_one_person_to_the_next', () => {
+    startTestSession();
+    markOpened(testCustomerProfile.userId, 'n-1');
+    endTestSession('signedOut');
+    startTestSession(testAdminProfile);
+    expect(getSeenMarker(testAdminProfile.userId).openedIds.size).toBe(0);
+    expect(getSeenMarker(testCustomerProfile.userId).openedIds.size).toBe(0);
   });
 });

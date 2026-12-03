@@ -97,6 +97,14 @@ export const ClockIcon = (p: IconProps) => (
   </Icon>
 );
 
+/** A returning arrow: money sent back (Payment refunded). */
+export const RefundIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4.5 8.5a6 6 0 111.25 5.5" />
+    <path d="M4.25 4.5v4h4" />
+  </Icon>
+);
+
 export const SquareIcon = (p: IconProps) => (
   <Icon {...p}>
     <rect x="5.5" y="5.5" width="9" height="9" rx="1.5" fill="currentColor" />

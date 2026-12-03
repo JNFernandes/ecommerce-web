@@ -13,3 +13,7 @@ and `ProductPlate` (`dimmed`).
 US-04 added `Tabs` (WAI-ARIA tab list, automatic activation) and `UpdatingIndicator` ("Updating"
 with a motion-safe pulse) and changed `OrderRail` (a step not dated today shows its date with the
 time; props unchanged).
+
+US-05 added `AssistantExplanation` (the labelled block for assistant text, shared by the order page
+and the notification detail) and `RefundIcon`, and changed `AppHeader` (the notifications count is
+`number | null`, capped at "9+", with a polite announcement of arrivals; the cart keeps "99+").
