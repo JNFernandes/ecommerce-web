@@ -34,6 +34,15 @@ live order tracking, notifications and an AI assistant, and administrators an ad
 >   merged at the top while open, and All / Order updates tabs kept in the address;
 >   `/notifications/{id}` shows the full message, the exact time and "View order", with the
 >   assistant's explanation in the same labelled block as the order page.
+> - **US-06 Assistant with human approval:** `/assistant` (the header's "Ask assistant" link)
+>   answers questions about the customer's orders, products and notifications, streaming the
+>   answer with plain "what it looked up" chips, Stop, one announcement per finished answer and
+>   safe formatting only. A proposed cancellation appears as a card with the order, its status,
+>   the total and a live countdown; only its buttons decide, exactly once, and the outcome comes
+>   from the service (an uncertain result is read back, never guessed), then Orders and
+>   Notifications refresh. Failures and limits are plain messages with a next step and a
+>   reference; replaced answers leave no trace of the original; the open conversation is read back
+>   on return and nothing is stored in the browser (ADR 0004).
 >
 > The other features arrive with their user stories.
 
@@ -111,7 +120,7 @@ Actions are pinned by commit SHA, as in the other platform repositories.
 src/
   app/           bootstrap: entry, providers, routes, layout, error boundaries, pages, styleguide
   features/      one folder per feature (auth, catalog, cart, checkout, orders, notifications,
-                 assistant, admin); none yet
+                 assistant, admin)
   shared/
     api/         HTTP client, 401 handler, GraphQL and SSE helpers, typed service modules
     ui/          design-system primitives

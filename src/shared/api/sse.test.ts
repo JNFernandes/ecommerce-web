@@ -154,6 +154,58 @@ describe('streamSse', () => {
     await expect(done).rejects.toMatchObject({ code: 'ABORTED' });
   });
 
+  it('should_call_on_open_once_with_the_request_id_before_the_first_message', async () => {
+    server.use(
+      http.post(
+        '/api/stream',
+        () =>
+          new HttpResponse('event: a\ndata: 1\n\nevent: b\ndata: 2\n\n', {
+            headers: { 'Content-Type': 'text/event-stream', 'X-Request-Id': 'req-fake-sse-1' },
+          }),
+      ),
+    );
+    const calls: string[] = [];
+    const onOpen = vi.fn((info: { requestId: string | undefined }) => {
+      calls.push(`open:${String(info.requestId)}`);
+    });
+    await streamSse('/stream', {
+      body: {},
+      onOpen,
+      onMessage: (m) => calls.push(`message:${m.event}`),
+    });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith({ requestId: 'req-fake-sse-1' });
+    expect(calls).toEqual(['open:req-fake-sse-1', 'message:a', 'message:b']);
+  });
+
+  it('should_call_on_open_without_a_request_id_when_the_header_is_absent', async () => {
+    server.use(http.post('/api/stream', () => sseResponse(['event: a\ndata: 1\n\n'])));
+    const onOpen = vi.fn();
+    await streamSse('/stream', { body: {}, onOpen, onMessage: vi.fn() });
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith({ requestId: undefined });
+  });
+
+  it.each([429, 401])('should_not_call_on_open_when_refused_with_%i', async (status) => {
+    setSessionNavigator(() => Promise.resolve());
+    server.use(
+      http.post('/api/stream', () =>
+        HttpResponse.json({ code: 'RATE_LIMITED', message: 'fake' }, { status }),
+      ),
+    );
+    const onOpen = vi.fn();
+    await expect(streamSse('/stream', { body: {}, onOpen, onMessage: vi.fn() })).rejects.toThrow();
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('should_not_call_on_open_for_a_response_that_is_not_an_event_stream', async () => {
+    server.use(http.post('/api/stream', () => HttpResponse.json({ ok: true })));
+    const onOpen = vi.fn();
+    await expect(
+      streamSse('/stream', { body: {}, onOpen, onMessage: vi.fn() }),
+    ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
   it('should_end_the_session_once_on_a_401_before_the_stream_opens', async () => {
     const navigate = vi.fn(() => Promise.resolve());
     setSessionNavigator(navigate);

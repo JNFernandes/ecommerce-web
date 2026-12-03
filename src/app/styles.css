@@ -41,6 +41,7 @@
 
   --container-page: 1240px;
   --container-prose: 65ch;
+  --container-conversation: 780px;
 }
 
 @layer base {

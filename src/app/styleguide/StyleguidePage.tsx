@@ -25,7 +25,17 @@ import { Tabs } from '@/shared/ui/Tabs';
 import { TextField } from '@/shared/ui/TextField';
 import { Toast } from '@/shared/ui/Toast';
 import { UpdatingIndicator } from '@/shared/ui/UpdatingIndicator';
-import { ChatIcon, CheckIcon, ClockIcon, CrossIcon, InfoIcon, RefundIcon } from '@/shared/ui/icons';
+import {
+  ChatIcon,
+  CheckIcon,
+  ClockIcon,
+  CrossIcon,
+  InfoIcon,
+  RefundIcon,
+  SendIcon,
+  SparkIcon,
+  StopIcon,
+} from '@/shared/ui/icons';
 
 const TOKENS = [
   ['bone', 'bg-bone'],
@@ -77,6 +87,13 @@ const NOTIFICATION_ICONS = [
   { word: 'Update', Icon: InfoIcon },
 ] as const;
 
+/** The assistant's icons (specs/006-assistant-approval), each shown next to its word. */
+const ASSISTANT_ICONS = [
+  { word: 'Ask assistant', Icon: SparkIcon },
+  { word: 'Send', Icon: SendIcon },
+  { word: 'Stop', Icon: StopIcon },
+] as const;
+
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
   return (
     <section className="flex flex-col gap-4 border-t border-line pt-6">
@@ -95,6 +112,20 @@ const approvalSummary = [
   { label: 'Status', value: <StatusBadge status="PENDING" /> },
   { label: 'Total', value: '59.90' },
 ];
+
+/** Fixed clock and expiry for the "under one minute" card. */
+const STYLEGUIDE_NOW = Date.parse('2026-12-03T10:11:15Z');
+const ONE_MINUTE_EXPIRY = '2026-12-03T10:12:00Z';
+
+const approvalCard = {
+  summary: approvalSummary,
+  expiresAt: FAR_FUTURE,
+  approveLabel: 'Approve cancellation',
+  declineLabel: 'Keep the order',
+  onApprove: noop,
+  onDecline: noop,
+  onExpire: noop,
+};
 
 /** Development-only catalogue of every primitive in every state (principle VI). */
 export function StyleguidePage() {
@@ -137,6 +168,9 @@ export function StyleguidePage() {
           </span>
           <span className="rounded-panel border border-ink-soft px-3 py-2">radius panel (10)</span>
         </Row>
+        <p className="max-w-conversation rounded-control border border-dashed border-ink-soft px-3 py-2 text-sm">
+          max-w-conversation (780): the assistant&apos;s conversation column
+        </p>
       </Section>
 
       <Section title="Button">
@@ -576,55 +610,68 @@ export function StyleguidePage() {
         </ul>
       </Section>
 
+      <Section title="Assistant icons">
+        <ul className="flex flex-wrap gap-4 text-ink">
+          {ASSISTANT_ICONS.map(({ word, Icon }) => (
+            <li key={word} className="flex items-center gap-2">
+              <Icon className="size-5 shrink-0" />
+              {word}
+            </li>
+          ))}
+        </ul>
+      </Section>
+
       <Section title="Approval card">
         <div className="grid gap-6 lg:grid-cols-2">
+          <ApprovalCard {...approvalCard} title="Cancel order (waiting)" phase="waiting" />
           <ApprovalCard
-            title="Cancel order 3f2a9c1e"
-            summary={approvalSummary}
-            expiresAt={FAR_FUTURE}
-            approveLabel="Cancel order"
-            declineLabel="Keep order"
-            onApprove={noop}
-            onDecline={noop}
+            {...approvalCard}
+            title="Cancel order (under one minute)"
+            phase="waiting"
+            expiresAt={ONE_MINUTE_EXPIRY}
+            now={STYLEGUIDE_NOW}
+          />
+          <ApprovalCard {...approvalCard} title="Cancel order (sending)" phase="sending" />
+          <ApprovalCard {...approvalCard} title="Cancel order (checking)" phase="checking" />
+          <ApprovalCard
+            {...approvalCard}
+            title="Cancel order (failed)"
+            phase="failed"
+            error={{
+              text: 'The assistant is not available right now. Orders, products and notifications still work.',
+              reference: 'req-styleguide-1',
+              onRetry: noop,
+            }}
           />
           <ApprovalCard
-            title="Cancel order 3f2a9c1e (cancelled)"
-            summary={approvalSummary}
-            expiresAt={FAR_FUTURE}
-            approveLabel="Cancel order"
-            declineLabel="Keep order"
-            onApprove={noop}
-            onDecline={noop}
+            {...approvalCard}
+            title="Cancel order (cancelled)"
+            phase="closed"
             outcome={{ tone: 'done', text: 'Order cancelled.' }}
           />
           <ApprovalCard
-            title="Cancel order 3f2a9c1e (declined)"
-            summary={approvalSummary}
-            expiresAt={FAR_FUTURE}
-            approveLabel="Cancel order"
-            declineLabel="Keep order"
-            onApprove={noop}
-            onDecline={noop}
-            outcome={{ tone: 'neutral', text: 'Not approved: nothing changed.' }}
+            {...approvalCard}
+            title="Cancel order (kept)"
+            phase="closed"
+            outcome={{ tone: 'neutral', text: 'Not approved. Nothing was changed.' }}
           />
           <ApprovalCard
-            title="Cancel order 3f2a9c1e (failed)"
-            summary={approvalSummary}
-            expiresAt={FAR_FUTURE}
-            approveLabel="Cancel order"
-            declineLabel="Keep order"
-            onApprove={noop}
-            onDecline={noop}
-            outcome={{ tone: 'failed', text: 'The cancellation could not be confirmed.' }}
+            {...approvalCard}
+            title="Cancel order (unconfirmed)"
+            phase="closed"
+            outcome={{
+              tone: 'warning',
+              text: 'We could not confirm the cancellation. Check the Orders page.',
+            }}
           />
           <ApprovalCard
-            title="Cancel order 3f2a9c1e (expired)"
-            summary={approvalSummary}
-            expiresAt={PAST}
-            approveLabel="Cancel order"
-            declineLabel="Keep order"
-            onApprove={noop}
-            onDecline={noop}
+            {...approvalCard}
+            title="Proposed action"
+            description="The assistant proposed an action this page can't show."
+            summary={[]}
+            onApprove={undefined}
+            declineLabel="Don't approve"
+            phase="waiting"
           />
         </div>
       </Section>
@@ -646,8 +693,7 @@ export function StyleguidePage() {
               onSignOut: noop,
               notificationsHref: '/notifications',
               unreadNotifications: 3,
-              assistantOpen: false,
-              onAssistantClick: noop,
+              assistantHref: '/assistant',
             }}
           />
           <AppHeader
@@ -666,8 +712,7 @@ export function StyleguidePage() {
               onSignOut: noop,
               notificationsHref: '/notifications',
               unreadNotifications: 0,
-              assistantOpen: false,
-              onAssistantClick: noop,
+              assistantHref: '/assistant',
             }}
           />
           <AppHeader
@@ -682,8 +727,7 @@ export function StyleguidePage() {
               onSignOut: noop,
               notificationsHref: '/notifications',
               unreadNotifications: 12,
-              assistantOpen: false,
-              onAssistantClick: noop,
+              assistantHref: '/assistant',
             }}
           />
           <AppHeader

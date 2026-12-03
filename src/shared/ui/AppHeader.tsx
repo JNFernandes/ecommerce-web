@@ -3,7 +3,7 @@ import { Link, NavLink } from 'react-router';
 import { cn } from '@/shared/lib/cn';
 import { BADGE_MAX, badgeLabel } from '@/shared/lib/notifications';
 import { AvatarMenu } from './AvatarMenu';
-import { BellIcon, CartIcon, ChatIcon } from './icons';
+import { BellIcon, CartIcon, SparkIcon } from './icons';
 
 export interface NavItem {
   readonly to: string;
@@ -21,8 +21,8 @@ export interface HeaderAccount {
   readonly unreadNotifications: number | null;
   /** Polite announcement of arrivals ("1 new notification"), set by the badge on a rise only. */
   readonly notificationsAnnouncement?: string;
-  readonly assistantOpen: boolean;
-  readonly onAssistantClick: () => void;
+  /** Where the "Ask assistant" link goes (the assistant page). */
+  readonly assistantHref: string;
 }
 
 /** The header's cart link: shown signed in and signed out. */
@@ -101,7 +101,7 @@ function CartLink({ cart }: { readonly cart: HeaderCart }) {
  * The app header: wordmark, primary navigation (the current page carries `aria-current`) and the
  * cart link with its count, for everyone. Signed in, it adds notifications with a new-count badge
  * ("9+" above 9) and a polite announcement of arrivals,
- * the assistant toggle and the avatar menu; signed out, a "Sign in" link. Counts are part of each
+ * the "Ask assistant" link (`aria-current="page"` on the assistant page) and the avatar menu; signed out, a "Sign in" link. Counts are part of each
  * control's accessible name, so the badge is never the only signal, and cart count changes are
  * announced politely.
  */
@@ -153,15 +153,19 @@ export function AppHeader({
               <span role="status" className="sr-only">
                 {account.notificationsAnnouncement ?? ''}
               </span>
-              <button
-                type="button"
-                className={cn(iconButton, account.assistantOpen && 'bg-spruce-tint text-spruce')}
-                aria-label="Assistant"
-                aria-expanded={account.assistantOpen}
-                onClick={account.onAssistantClick}
+              <NavLink
+                to={account.assistantHref}
+                className={({ isActive }) =>
+                  cn(
+                    'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-control px-3 text-sm font-semibold',
+                    isActive ? 'bg-spruce-tint text-spruce' : 'text-ink hover:bg-bone',
+                  )
+                }
               >
-                <ChatIcon />
-              </button>
+                <SparkIcon className="shrink-0" />
+                {/* The word is visible from `sm`; below it stays the link's accessible name. */}
+                <span className="sr-only sm:not-sr-only">Ask assistant</span>
+              </NavLink>
               <CartLink cart={cart} />
               <div className="ml-1">
                 <AvatarMenu

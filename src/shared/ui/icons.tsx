@@ -135,3 +135,25 @@ export const ChevronRightIcon = (p: IconProps) => (
     <path d="M8 5l5 5-5 5" />
   </Icon>
 );
+
+/** Four-pointed sparkle: the assistant (the header's "Ask assistant" link). */
+export const SparkIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M10 3.5c.5 3.5 1.5 5 6.5 6.5-5 1.5-6 3-6.5 6.5-.5-3.5-1.5-5-6.5-6.5 5-1.5 6-3 6.5-6.5z" />
+  </Icon>
+);
+
+/** A rounded square outline: stop the answer being written. */
+export const StopIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="5.5" y="5.5" width="9" height="9" rx="1.5" />
+  </Icon>
+);
+
+/** A paper plane: send the message. */
+export const SendIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3.5 10l13-6-4.5 13-2.5-5.5z" />
+    <path d="M9.5 11.5L16.5 4" />
+  </Icon>
+);

@@ -16,7 +16,7 @@ import { server } from '@/shared/test/server';
 import { resetSession, startTestSession } from '@/shared/test/session';
 import { ApiError } from '../errors';
 import { setSessionNavigator } from '../unauthorized';
-import { getNotification, listNotifications } from './notifications';
+import { getNotification, listNotifications, NOTIFICATIONS_QUERY_ROOT } from './notifications';
 
 /**
  * Contract test: `GET /api/notifications` and `GET /api/notifications/{id}` as
@@ -53,6 +53,10 @@ afterEach(() => {
 });
 
 describe('Notifications contract', () => {
+  it('should_root_every_notifications_query_key_at_notifications', () => {
+    expect(NOTIFICATIONS_QUERY_ROOT).toEqual(['notifications']);
+  });
+
   it('should_send_the_filters_url_encoded_with_the_session_token', async () => {
     const list = notificationsHandlers.withExplanation();
     server.use(list.handler);

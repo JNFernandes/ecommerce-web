@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { useAssistantStore } from '@/shared/store/assistant';
 import { clearCart, useCartStore } from '@/shared/store/cart';
 import { getSeenMarker, markFeedSeen, markOpened } from '@/shared/store/notificationsSeen';
 import type { EndReason } from '@/shared/store/session';
@@ -111,5 +112,21 @@ describe('wireSession', () => {
     startTestSession(testAdminProfile);
     expect(getSeenMarker(testAdminProfile.userId).openedIds.size).toBe(0);
     expect(getSeenMarker(testCustomerProfile.userId).openedIds.size).toBe(0);
+  });
+
+  it.each<EndReason>(['signedOut', 'unauthorized', 'expired'])(
+    'should_forget_the_open_assistant_conversation_when_the_session_ends_with_%s',
+    (reason) => {
+      startTestSession();
+      useAssistantStore.getState().openConversation('conversation-fake-1');
+      endTestSession(reason);
+      expect(useAssistantStore.getState().conversationId).toBeNull();
+    },
+  );
+
+  it('should_forget_the_open_assistant_conversation_when_a_session_starts', () => {
+    useAssistantStore.getState().openConversation('conversation-fake-1');
+    startTestSession();
+    expect(useAssistantStore.getState().conversationId).toBeNull();
   });
 });

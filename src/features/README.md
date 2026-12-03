@@ -9,7 +9,7 @@ One folder per feature (`auth`, `catalog`, `cart`, `checkout`, `orders`, `notifi
 - **Forbidden:** another feature (move shared code to `src/shared`), `src/app`.
 - Each feature has exactly one TanStack Query key factory.
 
-Features so far (US-01 to US-05):
+Features so far (US-01 to US-06):
 
 - `auth`: sign-in and register screens, `useSignOut`, the `authKeys` factory. The screens are
   exported from `auth/pages` (loaded lazily by the router) and the hooks from `auth/index`, so
@@ -42,6 +42,17 @@ Features so far (US-01 to US-05):
   All / Order updates filter of `useFeedFilter` kept in `?filter=`) and `NotificationDetailPage`
   (`useNotification`: UUID check, customer scoping, one not-found state, cached rows shown at
   once). `useOpenNotification` notes the entry before opening a detail so Back returns focus.
+- `assistant` (US-06): the order assistant at `/assistant`, entirely lazy: `assistant/pages`
+  exports `AssistantPage` and `assistant/index` is an empty surface (the header only links to the
+  route). `useAssistantChat` is the view model: the conversation read back through
+  `useConversation` (`assistantKeys.conversation`, `gcTime: 0`) plus the turns streamed since,
+  folded by the pure reducer in `lib/turn`; Stop, the approval cards with a synchronous decision
+  latch, read-back reconciliation of uncertain decisions (`lib/outcome`), failures in plain words
+  (`lib/failure`) and "New conversation". Answers render through the allowlist in `lib/markdown`
+  (never markup); all copy is in `lib/copy`. After a cancellation it invalidates
+  `ORDERS_QUERY_ROOT` and `NOTIFICATIONS_QUERY_ROOT` (from `shared/api/services/*`), so it never
+  imports `orders` or `notifications`. The open conversation id lives in `shared/store/assistant`
+  (memory only). ADR 0004 records the approval UX.
 - `admin`: the administrators-only placeholder page, in its own chunk.
 - `catalog` (US-02): the Shop (home page) and the product detail page, the `catalogKeys` factory.
   The screens are exported from `catalog/pages` (lazy) and the key factory from `catalog/index`.

@@ -6,10 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/api/errors';
 import { setSessionNavigator } from '@/shared/api/unauthorized';
 import { setErrorReporter } from '@/shared/lib/errorReport';
+import { logger } from '@/shared/lib/logger';
 import { formatMoney } from '@/shared/lib/money';
+import { resetAssistantConversation, useAssistantStore } from '@/shared/store/assistant';
 import { clearCart, useCartStore } from '@/shared/store/cart';
 import { useUiStore } from '@/shared/store/ui';
 import { expectNoA11yViolations } from '@/shared/test/axe';
+import { chatStore, failedAnswer, refusal } from '@/shared/test/handlers/assistant';
 import { identityHandlers } from '@/shared/test/handlers/identity';
 import { inventoryHandlers } from '@/shared/test/handlers/inventory';
 import {
@@ -32,7 +35,9 @@ import {
   testCustomerProfile,
 } from '@/shared/test/session';
 import { createQueryClient } from './queryClient';
+import layoutSource from './AppLayout.tsx?raw';
 import { buildRoutes, styleguideLoader } from './routes';
+import routesSource from './routes.tsx?raw';
 import { wireSession } from './sessionWiring';
 
 function renderAt(
@@ -67,7 +72,7 @@ beforeEach(() => {
 afterEach(() => {
   resetSession();
   setErrorReporter(undefined);
-  useUiStore.setState({ assistantOpen: false, toasts: [] });
+  useUiStore.setState({ toasts: [] });
 });
 
 describe('app routes', () => {
@@ -107,13 +112,73 @@ describe('app routes', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
   });
 
-  it('should_toggle_the_assistant_from_the_header', async () => {
+  it('should_open_the_assistant_page_from_the_header', async () => {
     startTestSession();
-    renderAt('/');
-    const button = await screen.findByRole('button', { name: 'Assistant' });
-    await userEvent.click(button);
-    expect(useUiStore.getState().assistantOpen).toBe(true);
-    expect(button).toHaveAttribute('aria-expanded', 'true');
+    const { router } = renderAt('/');
+    await userEvent.click(await screen.findByRole('link', { name: 'Ask assistant' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Order assistant' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/assistant');
+  });
+
+  it('should_render_the_assistant_page_with_its_title_when_signed_in', async () => {
+    startTestSession();
+    const { container } = renderAt('/assistant');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Order assistant' }),
+    ).toBeInTheDocument();
+    expect(document.title).toBe('Order assistant');
+    await expectNoA11yViolations(container);
+  });
+
+  it('should_send_a_signed_out_visitor_from_the_assistant_to_sign_in_with_the_return_path', async () => {
+    setSessionNavigator(() => Promise.resolve());
+    const { router } = renderAt('/assistant');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    expect(locationOf(router)).toBe('/sign-in?returnTo=%2Fassistant');
+  });
+
+  it('should_keep_orders_products_and_notifications_working_when_the_assistant_fails', async () => {
+    vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    startTestSession();
+    const store = chatStore();
+    server.use(...store.handlers);
+    store.nextReply(failedAnswer('LLM_UNAVAILABLE'));
+    useAssistantStore.getState().openConversation(store.addConversation().id);
+    const { router } = renderAt('/assistant');
+    const user = userEvent.setup();
+    await user.type(
+      await screen.findByRole('textbox', { name: 'Message the assistant' }),
+      'Where is my order?{Enter}',
+    );
+    expect(
+      await screen.findByText(/The assistant is not available right now./),
+    ).toBeInTheDocument();
+    store.nextReply(refusal(503, 'UNAVAILABLE'));
+    await user.type(screen.getByRole('textbox', { name: 'Message the assistant' }), 'Again{Enter}');
+    await waitFor(() => {
+      expect(screen.getAllByText(/The assistant is not available right now./)).toHaveLength(2);
+    });
+
+    for (const [path, heading] of [
+      ['/orders', 'Your orders'],
+      ['/', 'Shop'],
+      ['/products/SKU-004', '27-inch Monitor'],
+      ['/notifications', 'Notifications'],
+    ] as const) {
+      await router.navigate(path);
+      expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: "This page couldn't be shown" })).toBeNull();
+    }
+    resetAssistantConversation();
+  });
+
+  it('should_load_the_assistant_only_lazily', () => {
+    const staticImport = /^import[^;]*from\s+'@\/features\/assistant/m;
+    expect(routesSource).not.toMatch(staticImport);
+    expect(layoutSource).not.toMatch(staticImport);
+    expect(routesSource).toContain("import('@/features/assistant/pages')");
   });
 
   it('should_show_queued_toasts', async () => {

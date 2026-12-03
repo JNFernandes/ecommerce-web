@@ -3,7 +3,6 @@ import { useUiStore } from './ui';
 
 afterEach(() => {
   useUiStore.setState({
-    assistantOpen: false,
     toasts: [],
     signInNotice: null,
     checkoutNotice: null,
@@ -11,11 +10,6 @@ afterEach(() => {
 });
 
 describe('ui store', () => {
-  it('should_toggle_the_assistant_panel', () => {
-    useUiStore.getState().setAssistantOpen(true);
-    expect(useUiStore.getState().assistantOpen).toBe(true);
-  });
-
   it('should_queue_and_dismiss_toasts_by_id', () => {
     const { pushToast, dismissToast } = useUiStore.getState();
     const first = pushToast({ tone: 'success', title: 'Order placed' });

@@ -216,7 +216,7 @@ describe('AppLayout', () => {
     expect(navLinks()).toEqual(['Shop']);
     expect(screen.getByRole('link', { name: 'Cart' })).toHaveAttribute('href', '/cart');
     expect(screen.queryByRole('button', { name: /Account menu/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Ask assistant' })).not.toBeInTheDocument();
     await expectNoA11yViolations(container);
   });
 
@@ -338,27 +338,31 @@ describe('AppLayout', () => {
     expect(useUiStore.getState().signInNotice).toBeNull();
   });
 
-  it('should_open_the_assistant_placeholder_dialog_and_return_focus_on_close', async () => {
+  it('should_link_to_the_assistant_from_the_signed_in_header_without_any_dialog', async () => {
     startTestSession();
-    const user = userEvent.setup();
     const { container } = renderShell();
-    const assistant = await screen.findByRole('button', { name: 'Assistant' });
-    expect(assistant).toHaveAttribute('aria-expanded', 'false');
-
-    await user.click(assistant);
-    const dialog = screen.getByRole('dialog', { name: "The assistant isn't available yet" });
-    expect(assistant).toHaveAttribute('aria-expanded', 'true');
-    expect(dialog).toContainElement(document.activeElement as HTMLElement);
-    await user.tab();
-    expect(dialog).toContainElement(document.activeElement as HTMLElement);
-    await user.tab({ shift: true });
-    expect(dialog).toContainElement(document.activeElement as HTMLElement);
-    await expectNoA11yViolations(container);
-
-    await user.keyboard('{Escape}');
+    const link = await screen.findByRole('link', { name: 'Ask assistant' });
+    expect(link).toHaveAttribute('href', '/assistant');
+    expect(link).not.toHaveAttribute('aria-current');
+    expect(link).toHaveClass('min-h-11', 'min-w-11');
+    expect(within(link).getByText('Ask assistant')).toHaveClass('sm:not-sr-only');
+    expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(assistant).toHaveAttribute('aria-expanded', 'false');
-    expect(assistant).toHaveFocus();
+    await expectNoA11yViolations(container);
+  });
+
+  it('should_mark_the_ask_assistant_link_current_on_the_assistant_page_only', async () => {
+    startTestSession();
+    renderShell('/assistant');
+    const link = await screen.findByRole('link', { name: 'Ask assistant' });
+    await waitFor(() => {
+      expect(link).toHaveAttribute('aria-current', 'page');
+    });
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    for (const other of within(nav).getAllByRole('link')) {
+      expect(other).not.toHaveAttribute('aria-current');
+    }
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('should_make_the_skip_link_the_first_focusable_element', async () => {
@@ -437,7 +441,7 @@ describe('AppLayout', () => {
     });
     const bell = await screen.findByRole('link', { name: 'Notifications' });
     expect(bell).toHaveAttribute('href', '/notifications');
-    expect(screen.getByRole('button', { name: 'Assistant' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Ask assistant' })).toBeVisible();
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeVisible();
   });
 });
