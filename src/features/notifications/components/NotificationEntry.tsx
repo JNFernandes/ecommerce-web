@@ -41,11 +41,11 @@ export function NotificationEntry({ row, linkRef }: NotificationEntryProps) {
             event.preventDefault();
             void open(row.id);
           }}
-          // Inline parts lose their spacing in the computed name; this keeps the visible words.
-          aria-label={row.isNew ? `${row.word}, new` : undefined}
           className="inline-flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-control hover:text-spruce"
         >
           <NotificationTypeLabel kind={row.kind} />
+          {/* The name is built from the visible words (WCAG 2.5.3): "Order confirmed, New". */}
+          {row.isNew ? <span className="sr-only">, </span> : null}
           {row.isNew ? (
             <span className="rounded-full bg-spruce-tint px-2.5 py-0.5 text-sm font-semibold text-spruce">
               New

@@ -64,7 +64,7 @@ describe('NotificationsPage', () => {
       'Cancellation explained',
       'Update',
     ]) {
-      expect(screen.getAllByRole('link', { name: `${word}, new` })[0]).toBeVisible();
+      expect(screen.getAllByRole('link', { name: new RegExp(`^${word}, ?New$`) })[0]).toBeVisible();
     }
     expect(screen.queryByText('Fake: foreign.')).not.toBeInTheDocument();
     expect(screen.getByText(MARKUP_MESSAGE)).toBeVisible();

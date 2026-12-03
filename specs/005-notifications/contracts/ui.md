@@ -33,7 +33,7 @@ Your order 2EF4C203 was confirmed.  (≤ 2 lines, line-clamp, full text in detai
 
 - Type: icon + word, colour from the status tokens; never colour alone.
 - "New": `spruce-tint` pill with the word "New"; part of the link's accessible name
-  ("Order confirmed, new").
+  ("Order confirmed, New", so the visible word is in the name).
 - Time: `<time title="2 Dec 2026, 14:05">5 minutes ago<span class="sr-only">, 2 Dec 2026,
 14:05</span></time>`.
 - "View order" (`/orders/{encodeURIComponent(orderId)}`), only with an `orderId`; visible text
