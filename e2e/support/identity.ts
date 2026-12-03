@@ -36,12 +36,22 @@ export interface IdentityMock {
   readonly refreshStatus?: number;
 }
 
-/** Answers every Identity endpoint; returns the logout request bodies it saw. */
+/**
+ * Answers every Identity endpoint; returns the logout request bodies it saw. Every signed-in page
+ * reads the notifications head for the header badge (US-05), so an empty notification list is
+ * served too; a spec that mocks Notifications after this call overrides it (the route registered
+ * last wins). Without it the read would reach the dev proxy, and a `401` there ends the session.
+ */
 export async function mockIdentity(
   page: Page,
   { profile = CUSTOMER, refreshStatus }: IdentityMock = {},
 ) {
   const logouts: unknown[] = [];
+  await page.route('**/api/notifications**', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { items: [], total: 0, limit: 20, offset: 0 } })
+      : route.fallback(),
+  );
   await page.route('**/api/identity/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
