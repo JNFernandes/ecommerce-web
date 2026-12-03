@@ -275,7 +275,7 @@ flow covered end to end, the full gate and acceptance walk green.
 - [x] T075 Check logs for privacy: search `src/features/notifications`, `src/shared/lib/notifications.ts`, `src/shared/store/notificationsSeen.ts` for `logger.` calls and confirm only `{ read, status, code }` are passed; confirm no `console`, `localStorage`, `sessionStorage` or `dangerouslySetInnerHTML` (SC-009, FR-028)
 - [x] T076 Run `npm run check` and confirm the build budgets: `features/notifications/pages` chunk ≤ 100 kB gzipped, initial bundle ≤ 200 kB gzipped (the badge hook, seen store and helpers only); fix any warning
 - [x] T077 Run `npm run e2e` (all specs, including `e2e/orders.spec.ts`) against the production build and fix any failure
-- [ ] T078 Walk the manual acceptance in [quickstart.md](quickstart.md) "Manual acceptance" (local platform, `ana@example.com`, NVDA, greyscale, 360 px) and take the PR screenshots: header badge 0 / 3 / 9+, feed (loading, empty, filtered empty, error, success with New), detail (normal, explanation, not found), 360 px feed
+- [ ] T078 Walk the manual acceptance in [quickstart.md](quickstart.md) "Manual acceptance" (local platform, `ana@example.com`, Chrome DevTools accessibility pane, greyscale, 360 px) and take the PR screenshots: header badge 0 / 3 / 9+, feed (loading, empty, filtered empty, error, success with New), detail (normal, explanation, not found), 360 px feed
 
 ---
 

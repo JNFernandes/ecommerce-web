@@ -48,14 +48,27 @@ Mocks in `e2e/support/notifications.ts` (extended: stateful list with offset, de
 
 ## Manual acceptance (local platform, `ana@example.com`)
 
-Prerequisites: `ecommerce-infra` compose up (gateway on `:8090`), `npm run dev`.
+Prerequisites: `ecommerce-infra` compose up (gateway on `:8090`), `npm run dev`, Chrome DevTools.
+
+Screen-reader output is checked in the **Chrome DevTools accessibility pane** (Elements →
+Accessibility): an element's **Computed Properties → Name** is what a screen reader reads, and a
+`role="status"` region's text changing is what it announces. Select the link itself (`<a>`), not
+its decorative icon (`aria-hidden`) or its list item (no name). A real screen reader (NVDA or
+Windows Narrator) may be used instead; say which in the PR.
+
+- **Bell:** the header `<a href="/notifications">`; its Name carries the count.
+- **Announcements:** the header `<span role="status">` right after the bell, and on the feed
+  `<p role="status" data-live="notifications">` (Console:
+  `document.querySelectorAll('[role="status"]')`).
+- **Entries:** `<a id="notification-…">`; a new entry's Name ends with ", New".
 
 1. Sign in as `ana@example.com`; note the badge (every notification counts before the feed is
    opened).
-2. Place an order (US-03) → within 30 s the badge rises; screen reader (NVDA) hears "1 new
-   notification".
-3. Open Notifications → "Order received", then "Order confirmed" or "Order cancelled" appear at the
-   top while open; badge stays clear.
+2. Place an order (US-03) → within 30 s the badge rises; the bell's Name gains the count and the
+   header status region's text becomes "1 new notification".
+3. Open Notifications → every entry's link Name ends with ", New"; "Order received", then "Order
+   confirmed" or "Order cancelled" appear at the top while open, the feed's status region says "1
+   new notification" and the badge stays clear.
 4. For a cancelled order, open "Cancellation explained" → the labelled block; compare with the
    order page's block (identical label and text, US4).
 5. Open `/notifications/00000000-0000-4000-8000-000000000000` and `/notifications/not-a-uuid` →
