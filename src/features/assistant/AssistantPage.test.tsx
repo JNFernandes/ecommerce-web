@@ -60,6 +60,8 @@ function renderPage(client = createTestQueryClient()) {
 }
 
 const composer = () => screen.getByRole('textbox', { name: 'Message the assistant' });
+/** A finished answer is also announced in the status region; match only the visible one. */
+const VISIBLE_ONLY = { ignore: '[data-live], script, style' } as const;
 const statusRegion = () => {
   const region = document.querySelector('[data-live="assistant"]');
   if (!region) throw new Error('no status region');
@@ -252,7 +254,7 @@ describe('AssistantPage (US2)', () => {
     expect(store.requestsTo(`/approvals/${approvalId(1)}`)[0]?.body).toEqual({
       decision: 'reject',
     });
-    expect(await screen.findByText('Fake follow-up answer.')).toBeVisible();
+    expect(await screen.findByText('Fake follow-up answer.', VISIBLE_ONLY)).toBeVisible();
     expect(outcome).toHaveFocus();
     await expectNoA11yViolations(container);
   });
@@ -454,7 +456,9 @@ describe('AssistantPage (US5)', () => {
   it('should_start_a_new_conversation_without_asking_when_idle', async () => {
     renderPage();
     await ask('Where is my order?');
-    expect(await screen.findByText('Fake answer: your last order is SHIPPED.')).toBeVisible();
+    expect(
+      await screen.findByText('Fake answer: your last order is SHIPPED.', VISIBLE_ONLY),
+    ).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'New conversation' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('Ask about your orders, products or notifications.')).toBeVisible();
