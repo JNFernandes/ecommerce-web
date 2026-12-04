@@ -100,6 +100,16 @@ describe('AppLayout', () => {
     await expectNoA11yViolations(container);
   });
 
+  it('should_show_no_admin_link_to_a_customer_even_on_an_admin_address', async () => {
+    startTestSession();
+    renderShell('/admin/ai-usage');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'You do not have access' }),
+    ).toBeInTheDocument();
+    expect(navLinks()).toEqual(['Shop', 'Orders']);
+    expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
+  });
+
   it('should_show_an_administrator_without_a_customer_id_the_admin_link', async () => {
     startTestSession(testAdminProfile);
     renderShell();
@@ -378,6 +388,9 @@ describe('AppLayout', () => {
     ['/', 'Shop'],
     ['/orders', 'Orders'],
     ['/admin', 'Admin'],
+    ['/admin/orders', 'Admin'],
+    ['/admin/orders/2ef4c203-0000-4000-8000-000000000001', 'Admin'],
+    ['/admin/ai-usage', 'Admin'],
   ])('should_mark_the_current_link_on_%s', async (path, label) => {
     startTestSession(testAdminProfile);
     renderShell(path);

@@ -9,7 +9,7 @@ import { OrdersEmpty } from './components/OrdersEmpty';
 import { useOrdersList, type UseOrdersListResult } from './hooks/useOrdersList';
 import { useOrdersLiveStatus } from './hooks/useOrdersLiveStatus';
 import { useOrdersTab } from './hooks/useOrdersTab';
-import { useStatusAnnouncements } from './hooks/useStatusAnnouncements';
+import { useStatusAnnouncements } from '@/shared/lib/useStatusAnnouncements';
 import { errorCause } from './lib/errorCause';
 import { ORDERS_TABS, type OrdersTab } from './lib/tabs';
 

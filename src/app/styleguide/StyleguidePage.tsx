@@ -4,6 +4,7 @@ import { ApprovalCard } from '@/shared/ui/ApprovalCard';
 import { AssistantExplanation } from '@/shared/ui/AssistantExplanation';
 import { AppHeader } from '@/shared/ui/AppHeader';
 import { AvatarMenu } from '@/shared/ui/AvatarMenu';
+import { BarChart } from '@/shared/ui/BarChart';
 import { Button } from '@/shared/ui/Button';
 import { BUTTON_VARIANTS, buttonBase } from '@/shared/ui/buttonStyles';
 import { Checkbox } from '@/shared/ui/Checkbox';
@@ -18,10 +19,12 @@ import { QuantityStepper } from '@/shared/ui/QuantityStepper';
 import { SearchField } from '@/shared/ui/SearchField';
 import { Select } from '@/shared/ui/Select';
 import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
+import { StatTile } from '@/shared/ui/StatTile';
 import { StatusBadge } from '@/shared/ui/StatusBadge';
 import { StockBadge } from '@/shared/ui/StockBadge';
 import { tabIdOf } from '@/shared/ui/tabIds';
 import { Tabs } from '@/shared/ui/Tabs';
+import { TableScroll } from '@/shared/ui/TableScroll';
 import { TextField } from '@/shared/ui/TextField';
 import { Toast } from '@/shared/ui/Toast';
 import { UpdatingIndicator } from '@/shared/ui/UpdatingIndicator';
@@ -92,6 +95,25 @@ const ASSISTANT_ICONS = [
   { word: 'Ask assistant', Icon: SparkIcon },
   { word: 'Send', Icon: SendIcon },
   { word: 'Stop', Icon: StopIcon },
+] as const;
+
+/** Bar chart example: several values, a zero and a long label. */
+const CHART_DATA = [
+  { label: '28 Nov 2026', value: 5 },
+  { label: '29 Nov 2026', value: 0 },
+  { label: '30 Nov 2026', value: 12 },
+  { label: '1 Dec 2026, a day with a long label that wraps', value: 7 },
+] as const;
+
+/** Enough columns to overflow 360px, for the table scroll example. */
+const WIDE_TABLE_COLUMNS = [
+  'Status',
+  'Order',
+  'Customer',
+  'Placed',
+  'Items',
+  'Total',
+  'Note',
 ] as const;
 
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
@@ -586,6 +608,104 @@ export function StyleguidePage() {
             ]}
           />
         </div>
+      </Section>
+
+      <Section title="Table scroll">
+        <p className="text-ink-soft">
+          A table wider than the screen scrolls inside its named, focusable region (shown here at
+          360px), never the page.
+        </p>
+        <div className="max-w-90">
+          <TableScroll label="Example wide table">
+            <table className="w-full text-left text-sm">
+              <caption className="sr-only">Example wide table</caption>
+              <thead className="bg-bone">
+                <tr>
+                  {WIDE_TABLE_COLUMNS.map((column) => (
+                    <th key={column} scope="col" className="px-3 py-2 whitespace-nowrap">
+                      {column}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {[1, 2, 3].map((row) => (
+                  <tr key={row} className="border-t border-line">
+                    {WIDE_TABLE_COLUMNS.map((column) => (
+                      <td key={column} className="px-3 py-2 whitespace-nowrap">
+                        {column} {row}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
+        </div>
+      </Section>
+
+      <Section title="Stat tile">
+        <p className="text-ink-soft">
+          A label and a figure inside a caller&apos;s description list, with tabular figures; a
+          missing value is a dash read &quot;not available&quot;.
+        </p>
+        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatTile label="Calls" value="51,234" />
+          <StatTile label="Estimated cost" value="US$ 0.275142" hint="today (UTC)" />
+          <StatTile label="Guardrail blocks" value={null} hint="today (UTC)" />
+          <StatTile label="Calls" value="0" href="/styleguide" linkLabel="View AI usage" />
+        </dl>
+      </Section>
+
+      <Section title="Bar chart">
+        <p className="text-ink-soft">
+          Horizontal bars sized as a share of the largest value, every label and value written as
+          text. With a table holding the same numbers, the graphic is hidden from assistive
+          technology; without one it is an image named by every label and value.
+        </p>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <BarChart
+            title="Calls per day"
+            description="Each bar is the number of assistant calls in that group. The same numbers are in the table below."
+            xLabel="Calls"
+            yLabel="Day"
+            data={CHART_DATA}
+            dataTableId="styleguide-chart-table"
+          />
+          <BarChart
+            title="Calls per model"
+            description="Each bar is the number of assistant calls in that group."
+            xLabel="Calls"
+            yLabel="Model"
+            data={[
+              { label: 'claude-sonnet-fake-with-a-very-long-model-identifier', value: 42 },
+              { label: 'No model answered', value: 3 },
+            ]}
+          />
+        </div>
+        <TableScroll label="Example chart table">
+          <table id="styleguide-chart-table" className="w-full text-left text-sm">
+            <caption className="sr-only">Calls per day</caption>
+            <thead className="bg-bone">
+              <tr>
+                <th scope="col" className="px-3 py-2">
+                  Day
+                </th>
+                <th scope="col" className="px-3 py-2 text-right">
+                  Calls
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {CHART_DATA.map((datum) => (
+                <tr key={datum.label} className="border-t border-line">
+                  <td className="px-3 py-2">{datum.label}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{datum.value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroll>
       </Section>
 
       <Section title="Assistant explanation">

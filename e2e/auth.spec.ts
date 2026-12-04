@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
+import { mockAdminOrders, mockUsage } from './support/admin';
 import { ADMIN, CUSTOMER, mockIdentity, signInWithForm } from './support/identity';
 import { mockInventory } from './support/inventory';
 
@@ -40,6 +41,8 @@ test('should_ignore_an_absolute_return_path', async ({ page }) => {
 
 test('should_show_an_administrator_the_admin_area', async ({ page }) => {
   await mockIdentity(page, { profile: ADMIN });
+  await mockAdminOrders(page);
+  await mockUsage(page);
   await page.goto('/sign-in');
   await signInWithForm(page, ADMIN.email);
   await page.getByRole('link', { name: 'Admin' }).click();

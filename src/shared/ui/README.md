@@ -17,3 +17,7 @@ time; props unchanged).
 US-05 added `AssistantExplanation` (the labelled block for assistant text, shared by the order page
 and the notification detail) and `RefundIcon`, and changed `AppHeader` (the notifications count is
 `number | null`, capped at "9+", with a polite announcement of arrivals; the cart keeps "99+").
+
+US-07 added `TableScroll` (a named, focusable region in which a wide table scrolls), `StatTile`
+(a labelled figure in a `<dl>`, with a "not available" form) and `BarChart` (horizontal SVG bars
+without a library, always with a text or table equivalent).

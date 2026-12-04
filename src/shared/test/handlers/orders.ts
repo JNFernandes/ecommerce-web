@@ -565,3 +565,9 @@ export const ordersAnswer = (items: readonly OrderSummaryFixture[], hasNextPage 
   ordersData(items, hasNextPage);
 /** `data` for `PendingOrders` (for `sequence`). */
 export const pendingAnswer = pendingData;
+
+/**
+ * A recording handler for any other GraphQL operation `name` (e.g. US-07's `AdminOrders`):
+ * `respond` gets the variables and the call index; other operations fall through.
+ */
+export const graphqlOperation = operation;

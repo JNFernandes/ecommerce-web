@@ -11,6 +11,7 @@ import {
   statusChangeMessage,
   statusWord,
   type NoticeItem,
+  uniqueOrders,
 } from './orders';
 
 const ORDER_ID = '2ef4c203-6a1b-4c1e-9d6f-0f0e0d0c0b0a';
@@ -248,5 +249,45 @@ describe('dedupeOrders', () => {
 
   it('should_be_empty_without_pages', () => {
     expect(dedupeOrders([], CUSTOMER_ID)).toEqual([]);
+  });
+});
+
+describe('uniqueOrders', () => {
+  const row = (orderId: string, customerId: string, status = 'PENDING') => ({
+    orderId,
+    customerId,
+    status,
+  });
+
+  it('should_flatten_pages_in_order_keeping_the_first_occurrence_of_each_order', () => {
+    const pages = [
+      { items: [row('a', 'customer-fake-1'), row('b', 'customer-fake-2', 'CONFIRMED')] },
+      { items: [row('b', 'customer-fake-2', 'PENDING'), row('c', 'customer-fake-3')] },
+      { items: [row('a', 'customer-fake-1', 'CANCELLED'), row('d', 'customer-fake-1')] },
+    ];
+    expect(uniqueOrders(pages)).toEqual([
+      row('a', 'customer-fake-1'),
+      row('b', 'customer-fake-2', 'CONFIRMED'),
+      row('c', 'customer-fake-3'),
+      row('d', 'customer-fake-1'),
+    ]);
+  });
+
+  it('should_keep_orders_of_every_customer', () => {
+    const pages = [{ items: [row('a', 'customer-fake-1'), row('x', 'customer-fake-2')] }];
+    expect(uniqueOrders(pages).map((order) => order.customerId)).toEqual([
+      'customer-fake-1',
+      'customer-fake-2',
+    ]);
+  });
+
+  it('should_work_on_rows_without_a_customer_id', () => {
+    expect(uniqueOrders([{ items: [{ orderId: 'a' }, { orderId: 'a' }] }])).toEqual([
+      { orderId: 'a' },
+    ]);
+  });
+
+  it('should_be_empty_without_pages', () => {
+    expect(uniqueOrders([])).toEqual([]);
   });
 });

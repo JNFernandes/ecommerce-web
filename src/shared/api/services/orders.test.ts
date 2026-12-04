@@ -10,9 +10,22 @@ import {
 } from '@/shared/test/handlers/orders';
 import { server } from '@/shared/test/server';
 import { resetSession, startTestSession } from '@/shared/test/session';
+import { adminOrdersHandlers } from '@/shared/test/handlers/admin';
 import { ApiError, type ApiMessageKey } from '../errors';
 import { setSessionNavigator } from '../unauthorized';
-import { getOrder, isMalformedOrderIdError, placeOrder, PLACE_ORDER_TIMEOUT_MS } from './orders';
+import {
+  getOrder,
+  isMalformedOrderIdError,
+  listAllOrders,
+  placeOrder,
+  PLACE_ORDER_TIMEOUT_MS,
+} from './orders';
+
+vi.mock('../config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../config')>()),
+  // Real backoff timing is the client's concern (client.test.ts); keep retries instant here.
+  READ_RETRY: { attempts: 2, baseDelayMs: 1 },
+}));
 
 const items = [{ productId: 'SKU-001', quantity: 2, unitPrice: 19.99 }];
 
@@ -142,5 +155,63 @@ describe('getOrder', () => {
     expect(error).toMatchObject({ messageKey: 'unauthorized' });
     expect(getAccessToken()).toBeNull();
     expect(navigate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('listAllOrders', () => {
+  it('should_map_forbidden_to_the_forbidden_message_key_without_retrying', async () => {
+    const list = adminOrdersHandlers.forbidden();
+    server.use(list.handler);
+    const error = await failure(listAllOrders({ offset: 0 }));
+    expect(error).toMatchObject({ status: 403, code: 'FORBIDDEN', messageKey: 'forbidden' });
+    expect(list.requests).toHaveLength(1);
+    expect(getAccessToken()).not.toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('should_leave_unauthenticated_to_the_central_handler_only', async () => {
+    const list = adminOrdersHandlers.unauthenticated();
+    server.use(list.handler);
+    const error = await failure(listAllOrders({ offset: 0 }));
+    expect(error).toMatchObject({ messageKey: 'unauthorized' });
+    expect(getAccessToken()).toBeNull();
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(list.requests).toHaveLength(1);
+  });
+
+  it('should_retry_an_unavailable_gateway_within_the_bounded_read_policy', async () => {
+    const list = adminOrdersHandlers.unavailable();
+    server.use(list.handler);
+    const error = await failure(listAllOrders({ offset: 0 }));
+    expect(error).toMatchObject({ status: 503, messageKey: 'unavailable' });
+    expect(error.requestId).toBe(ORDERS_REQUEST_ID);
+    expect(list.requests).toHaveLength(3);
+  });
+
+  it('should_map_the_service_unavailable_code_to_unavailable', async () => {
+    server.use(adminOrdersHandlers.serviceUnavailable().handler);
+    expect(await failure(listAllOrders({ offset: 0 }))).toMatchObject({
+      code: 'SERVICE_UNAVAILABLE',
+      messageKey: 'unavailable',
+    });
+  });
+
+  it('should_reject_an_invalid_body', async () => {
+    server.use(adminOrdersHandlers.invalid().handler);
+    expect(await failure(listAllOrders({ offset: 0 }))).toMatchObject({
+      messageKey: 'invalidResponse',
+    });
+  });
+
+  it('should_reject_as_aborted_when_the_signal_aborts', async () => {
+    const list = adminOrdersHandlers.never();
+    server.use(list.handler);
+    const controller = new AbortController();
+    const pending = failure(listAllOrders({ offset: 0 }, { signal: controller.signal }));
+    await vi.waitFor(() => {
+      expect(list.requests).toHaveLength(1);
+    });
+    controller.abort();
+    await expect(pending).resolves.toMatchObject({ messageKey: 'aborted' });
   });
 });

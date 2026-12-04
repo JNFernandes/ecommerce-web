@@ -19,7 +19,7 @@ import { useOrder, type UseOrderResult } from './hooks/useOrder';
 import { canOrderAgain } from './hooks/useOrderAgain';
 import { useOrderNotices, type UseOrderNoticesResult } from './hooks/useOrderNotices';
 import { useProductNames } from './hooks/useProductNames';
-import { useStatusAnnouncements } from './hooks/useStatusAnnouncements';
+import { useStatusAnnouncements } from '@/shared/lib/useStatusAnnouncements';
 import { errorCause } from './lib/errorCause';
 
 const navigationStateSchema = z.object({ fromTab: z.enum(['active', 'confirmed', 'cancelled']) });

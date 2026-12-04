@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { adminAllStatusRows, adminOrdersHandlers, adminRow } from '@/shared/test/handlers/admin';
 import {
   cancelledDetail,
   confirmedDetail,
@@ -25,11 +26,14 @@ import { ApiError } from '../errors';
 import { setSessionNavigator } from '../unauthorized';
 import { getAccessToken } from '@/shared/store/session';
 import {
+  ADMIN_ORDERS_QUERY,
   getOrder,
   getOrderDetail,
+  listAllOrders,
   listMyOrders,
   listPendingOrderIds,
   ORDERS_PAGE_SIZE,
+  ordersPageSchema,
   PENDING_WATCH_LIMIT,
   placedOrderSchema,
   placeOrder,
@@ -244,21 +248,70 @@ describe('Orders read contract (US-04)', () => {
     });
   });
 
+  describe('listAllOrders (US-07 AdminOrders)', () => {
+    it('should_send_the_admin_query_without_a_customer_id', async () => {
+      const list = adminOrdersHandlers.allStatuses();
+      server.use(list.handler);
+      await listAllOrders({ offset: 0 });
+      expect(list.requests).toHaveLength(1);
+      expect(new URL(list.requests[0]?.url ?? '').pathname).toBe('/api/graphql');
+      expect(variablesOf(list.requests[0])).toStrictEqual({ limit: 20, offset: 0 });
+      expect(documentOf(list.requests[0])).toContain(
+        'query AdminOrders($status: OrderStatus, $limit: Int!, $offset: Int!)',
+      );
+      expect(documentOf(list.requests[0])).not.toContain('customerId:');
+      expect(documentOf(list.requests[0])).not.toContain('$customerId');
+      expect(ADMIN_ORDERS_QUERY).toBe(documentOf(list.requests[0]));
+    });
+
+    it.each(['PENDING', 'CONFIRMED', 'CANCELLED'] as const)(
+      'should_send_the_%s_filter_only_as_a_variable',
+      async (status) => {
+        const list = adminOrdersHandlers.allStatuses();
+        server.use(list.handler);
+        await listAllOrders({ status, offset: 40 });
+        expect(variablesOf(list.requests[0])).toStrictEqual({ status, limit: 20, offset: 40 });
+        expect(documentOf(list.requests[0])).not.toContain(status);
+      },
+    );
+
+    it('should_let_the_limit_override_the_page_size', async () => {
+      const list = adminOrdersHandlers.allStatuses();
+      server.use(list.handler);
+      await listAllOrders({ offset: 0, limit: 5 });
+      expect(variablesOf(list.requests[0])).toStrictEqual({ limit: 5, offset: 0 });
+    });
+
+    it('should_parse_every_status_and_customer_and_keep_an_unknown_status_as_text', async () => {
+      const rows = [...adminAllStatusRows, adminRow(4, { status: 'ON_HOLD' })];
+      server.use(adminOrdersHandlers.rows(rows).handler);
+      const page = await listAllOrders({ offset: 0 });
+      expect(page.items).toEqual(rows);
+      expect(new Set(page.items.map((row) => row.customerId)).size).toBe(3);
+      expect(page.items[3]?.status).toBe('ON_HOLD');
+      expect(page).toMatchObject({ totalCount: 4, hasNextPage: false });
+      expect(ordersPageSchema.parse(page)).toEqual(page);
+    });
+  });
+
   describe('documented error answers', () => {
     const reads = {
       listMyOrders: () => listMyOrders({ customerId: OWN_CUSTOMER_ID, offset: 0 }),
       listPendingOrderIds: () => listPendingOrderIds(OWN_CUSTOMER_ID),
       getOrderDetail: () => getOrderDetail(orderIds.pending),
+      listAllOrders: () => listAllOrders({ offset: 0 }),
     } as const;
     const operations = {
       listMyOrders: 'MyOrders',
       listPendingOrderIds: 'PendingOrders',
       getOrderDetail: 'OrderDetail',
+      listAllOrders: 'AdminOrders',
     } as const;
     const handlersFor = {
       MyOrders: myOrdersHandlers.sequence,
       PendingOrders: pendingOrdersHandlers.sequence,
       OrderDetail: orderDetailHandlers.sequence,
+      AdminOrders: adminOrdersHandlers.sequence,
     } as const;
 
     it.each([

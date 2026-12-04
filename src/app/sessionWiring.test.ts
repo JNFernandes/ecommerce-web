@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { adminKeys } from '@/features/admin/adminKeys';
 import { useAssistantStore } from '@/shared/store/assistant';
 import { clearCart, useCartStore } from '@/shared/store/cart';
 import { getSeenMarker, markFeedSeen, markOpened } from '@/shared/store/notificationsSeen';
@@ -41,6 +42,21 @@ describe('wireSession', () => {
       startTestSession();
       queryClient.setQueryData(['orders', 'placed', 'x'], { order: null });
       endTestSession(reason);
+      expect(queryClient.getQueryCache().getAll()).toEqual([]);
+    },
+  );
+
+  it.each<EndReason>(['signedOut', 'unauthorized'])(
+    'should_clear_admin_data_when_the_session_ends_with_%s',
+    (reason) => {
+      startTestSession(testAdminProfile);
+      const usageKey = adminKeys.usage({ from: '2026-11-28', to: '2026-12-04', groupBy: 'day' });
+      queryClient.setQueryData(adminKeys.orders(), { pages: [], pageParams: [] });
+      queryClient.setQueryData(adminKeys.order('00000001-0000-4000-8000-000000000001'), null);
+      queryClient.setQueryData(usageKey, { totals: { calls: 1 } });
+      endTestSession(reason);
+      expect(queryClient.getQueryData(adminKeys.orders())).toBeUndefined();
+      expect(queryClient.getQueryData(usageKey)).toBeUndefined();
       expect(queryClient.getQueryCache().getAll()).toEqual([]);
     },
   );

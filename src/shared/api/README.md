@@ -21,8 +21,16 @@ Notes per module:
   body is `{ decision }` only and ids are encoded in the path). A known event with invalid data is
   skipped and logged by name only; unknown events are ignored. The terminal `error` event
   `TOOL_FAILED` is delivered and then hands the session to `handleUnauthorized()` (A-26).
+- `services/orders.ts` (US-07): `listAllOrders({ status?, offset, limit? })` sends the
+  `AdminOrders` operation, the documented `orders` query **without** `customerId` (every order for
+  an `ADMIN`); `status` only when given, 20 rows by default. `FORBIDDEN` becomes `forbidden`.
+- `services/aiUsage.ts` (US-07): `getUsageSummary({ from, to, groupBy })`, `GET
+/api/ai/usage/summary` with all three always sent, a safe read with a request id.
+  `estimatedCostUsd` stays a decimal string (never parsed); rates are validated in `[0, 1]`
+  (A-29); routed by the gateway since ecommerce-infra PR #30 (A-28, resolved). Exports `AI_USAGE_QUERY_ROOT`, `USAGE_GROUPINGS` and
+  `MAX_USAGE_RANGE_DAYS` (90).
 - `services/orders.ts` and `services/notifications.ts` export `ORDERS_QUERY_ROOT` and
   `NOTIFICATIONS_QUERY_ROOT`, the roots of those features' query keys, so another feature (the
-  assistant) can invalidate them without importing the feature.
+  assistant, admin) can invalidate or build on them without importing the feature.
 
 **Allowed imports:** `src/shared/lib`, `src/shared/store`.

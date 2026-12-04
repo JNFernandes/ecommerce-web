@@ -5,7 +5,7 @@ docs or `ecommerce-ai/docs/chat-contract.md` (constitution principle V). Code th
 entry is isolated behind `src/shared/api`. Each entry names the question that resolves it; when
 it is answered, update the code and move the entry to **Resolved**.
 
-Sources read for this list (2026-11-30; Inventory re-read for US-02 on 2026-12-01; Orders, the gateway and `ecommerce-orders/docs/us-01-place-order.md` re-read for US-03 on 2026-12-01; Orders read model, Notifications and events re-read for US-04 on 2026-12-02): `ecommerce-identity/README.md`,
+Sources read for this list (2026-11-30; Inventory re-read for US-02 on 2026-12-01; Orders, the gateway and `ecommerce-orders/docs/us-01-place-order.md` re-read for US-03 on 2026-12-01; Orders read model, Notifications and events re-read for US-04 on 2026-12-02; Orders `docs/schema.gql`, `ecommerce-ai/docs/observability.md`, `ecommerce-ai/docs/known-limitations.md`, `ecommerce-ai/src/ecommerce_ai/api/usage.py` and the gateway re-read for US-07 on 2026-12-04): `ecommerce-identity/README.md`,
 `ecommerce-orders/README.md`, `ecommerce-inventory/README.md`,
 `ecommerce-notifications/README.md`, `ecommerce-infra/README.md`,
 `ecommerce-infra/gateway/dynamic/routes.yml`, `ecommerce-infra/docs/events.md`,
@@ -15,7 +15,6 @@ Sources read for this list (2026-11-30; Inventory re-read for US-02 on 2026-12-0
 
 | Id   | Assumption                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Where it is used                                                                                                    | Question to resolve                                                                                                                                                  | Owner                                 |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| A-01 | The approval decision route `POST /api/ai/chat/conversations/{id}/approvals/{approvalId}` will be routed by the gateway exactly as in the chat contract. Today `gateway/dynamic/routes.yml` only allows `/api/ai/chat/conversations[/{id}]` and `/messages`, so the call answers `404` through `:8090` (the ecommerce-ai README says the demo calls the service directly). **Progress (US-06, 2026-12-03):** the ecommerce-infra chore PR `chore/gateway-ai-approval-route` adds the router `ai-chat-decision` (``PathRegexp(`^/api/ai/chat/conversations/[^/]+/approvals/[^/]+$`)``, middlewares `[rate-limit-ai, api-stream, strip-ai]`); this row moves to Resolved when it is merged. Unit, component and e2e tests mock the network and do not depend on it; the real-stack acceptance does. | `assistantPaths.approval`, `decideApproval`                                                                         | When will the gateway route the decision endpoint (with the `api-stream` chain, since it answers with SSE)?                                                          | ecommerce-infra                       |
 | A-02 | Only ecommerce-ai documents `X-Request-Id` (accepted on the request, echoed on the response). The client sends one on assistant calls only, and reads `X-Request-Id` from any response so error states can show it. Inventory (US-02) documents none either: the catalog calls send no request id, and a reference shows only if a response happens to carry one.                                                                                                                                                                                                                                                                                                                                                                                                                                 | `buildHeaders`, `errorFromResponse`, `streamSse`                                                                    | Will the gateway or the other services generate or propagate a request id header? If so, which name?                                                                 | ecommerce-infra                       |
 | A-03 | Error bodies differ per service (Identity: `{statusCode, message, error}`; Notifications: `{detail}`; Inventory: RFC 9457 problem details; AI: `{code, message}`; Orders REST: not documented). The client uses only the HTTP status, plus AI's documented `code`, and never shows a body.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | `errorFromResponse`                                                                                                 | What is the error body of Orders' REST endpoints (`400`, `404`, `409`)? Is a common error shape planned?                                                             | ecommerce-orders                      |
 | A-05 | No idempotency key is documented for `POST /orders`, so double submission is prevented only by disabling the trigger while the request is in flight (principle IV). **Progress (US-03 milestone A, 2026-12-01):** the web sends no `POST /orders` yet (the e2e tests assert zero); milestone B adds a synchronous latch, a disabled busy button and `retry: 0`. **Done (US-03 milestone B, 2026-12-01):** `useCheckout` takes a synchronous latch before anything is awaited, disables Place order ("Placing order…") while checking and placing, and sends with `retry: 0`; a timeout, network failure or abort is reported as "couldn't confirm" and Place order stays disabled until the customer says they checked Orders (unit and e2e tests assert exactly one request for a double click). | `placeOrder`, `useCheckout` (US-03)                                                                                 | Will Orders accept an idempotency key header? (The gateway CORS policy allows only `Authorization` and `Content-Type`, so a new header also needs a gateway change.) | ecommerce-orders                      |
@@ -41,6 +40,8 @@ Sources read for this list (2026-11-30; Inventory re-read for US-02 on 2026-12-0
 | A-25 | `Retry-After` on a `429` from the chat API is readable by the browser through the gateway (same origin; Traefik passes it). Without it the rate-limit message says "in a little while" instead of a time.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | `errorFromResponse`, `failureFromError`, `formatRetryAfter` (US-06)                                                 | Does the gateway keep `Retry-After` on the assistant's `429` (and on its own `rate-limit-ai` refusals)?                                                              | ecommerce-infra                       |
 | A-26 | The stream `error` code `TOOL_FAILED` is documented as "Your session has expired", so the web treats it as a `401`: the event is delivered and then `handleUnauthorized()` ends the session (spec assumption).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `stream` in `shared/api/services/assistant`, `failureFromEvent` (US-06)                                             | Will a dedicated code be used if `TOOL_FAILED` ever covers upstream failures that are not about the session?                                                         | ecommerce-ai                          |
 | A-27 | **Contract mismatch seen on the real stack (2026-12-03).** The chat contract says a replaced answer sends `message.replaced` (the full new text) before `message.end`. On the real stack, an answer the gatekeeper flags (`violations: ["ungrounded_fact"]`) instead streams the safe message as a plain `token` after the original text and ends with `finishReason: "replaced"`, with no `message.replaced`. The stored message holds both texts. The web follows the contract: it drops the original only on `message.replaced`, so in this case the unverified text stays visible and no replacement note is shown.                                                                                                                                                                           | `applyEvent` (`message.replaced`), `historyToTurns` (US-06)                                                         | Is this a bug in the gatekeeper path (expected: `message.replaced` with only the safe text, and only that text stored)?                                              | ecommerce-ai                          |
+| A-29 | `errorRate` and `fallbackRate` are **fractions of `calls` in [0, 1]**. The observability doc calls them a "share" and the response model types them as a `float` share; the web validates `[0, 1]` (anything else is an invalid response) and shows them × 100 as a percentage with one decimal.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `usageMeasuresSchema`, `formatRate` (US-07)                                                                         | Are the rates always 0–1 fractions (never already percentages)?                                                                                                      | ecommerce-ai                          |
+| A-30 | The AI usage page's default range (the last 7 UTC days, today included) and the Overview's "today (UTC)" come from the **browser's clock**, read once when the page opens. The page always sends `from` and `to`, so the service's own "today" is never used; a browser clock off by a day shifts the default range by a day, and the service does not refuse future days.                                                                                                                                                                                                                                                                                                                                                                                                                        | `useUsageQuery`, `useAdminOverview`, `utcToday` (US-07)                                                             | Should the service return its own "today" (or a default range) so the browser clock never matters?                                                                   | ecommerce-ai                          |
 
 ## Verified Inventory facts (US-02, 2026-12-01)
 
@@ -183,6 +184,57 @@ still holds; this adds what the feed and the badge rely on:
 - **No rate limiting** is documented for this API; the badge refresh (every 30 s while visible)
   stays well within normal load.
 
+## Verified admin facts (US-07, 2026-12-04)
+
+From `ecommerce-orders/README.md` ("Who sees what", GraphQL read path) and `docs/schema.gql`,
+`ecommerce-ai/docs/observability.md` ("Usage summary"), `ecommerce-ai/docs/reference.md`,
+`ecommerce-ai/docs/known-limitations.md`, the ecommerce-ai route and response model
+(`src/ecommerce_ai/api/usage.py`) and `ecommerce-infra/gateway/dynamic/routes.yml`, for
+[specs/007-admin-area](../specs/007-admin-area/spec.md). The admin area is **read-only**: it calls
+no mutation.
+
+- **All orders:** there is no separate admin list. The documented `orders` query **without**
+  `customerId` returns every order on the platform to an `ADMIN`, newest first (the web's
+  `AdminOrders` operation). `status` (`PENDING`, `CONFIRMED`, `CANCELLED`) filters on the service
+  and is sent only when chosen. A customer token gets `FORBIDDEN`.
+- **Paging:** `limit` and `offset`; the web asks for 20 rows (`ORDERS_PAGE_SIZE`) and the next
+  offset is the number of rows received. Each page carries `totalCount` (every matching order) and
+  `hasNextPage`. Offset paging can shift when orders arrive between pages, so rows are
+  de-duplicated by `orderId`.
+- **One order:** the existing `OrderDetail` query returns any order to an `ADMIN`; `null` (or
+  `BAD_USER_INPUT` for a malformed id) means not found.
+- **Usage summary:** `GET /usage/summary` on ecommerce-ai, `ADMIN` only (`403` otherwise),
+  routed as `/api/ai/usage/summary` (A-28, resolved). Query: `from` and `to` (`YYYY-MM-DD`,
+  **UTC days, both included**) and `groupBy`, all three always sent by the web.
+- **`groupBy` values:** `day`, `model`, `kind` (`chat`, `triage`). The web sends only these and
+  renders any other grouping or key it receives as plain text.
+- **Range:** at most **90 days inclusive**, `from ≤ to`; otherwise `422`. The web checks both rules
+  before sending (no request for a refused range) and still handles a `422` with a plain message.
+- **Fields:** `from`, `to`, `groupBy`, `groups[]` (`key` plus the measures) and `totals` (the same
+  measures over the whole range). Measures: `calls`, `inputTokens`, `outputTokens` (non-negative
+  integers), `estimatedCostUsd`, `latencyP50Ms`, `latencyP95Ms`, `errorRate`, `fallbackRate`
+  (A-29) and `guardrailBlocks`.
+- **Groups and totals:** groups come in the service's key order and are never re-sorted. Totals
+  are read from `totals`, never summed from the groups (percentiles cannot be summed). A model
+  group's `key` is `null` when no model answered (shown as "No model answered").
+- **Cost:** `estimatedCostUsd` is a **decimal string** (Pydantic `Decimal`), an estimate in US
+  dollars. The web never parses or rounds it and shows it exactly as returned (`US$ 0.275142`).
+- **Nullable measures:** latencies and rates are `null` without calls; `guardrailBlocks` is
+  provided for `groupBy=day` only and `null` otherwise. `null` renders as a dash read "not
+  available"; zero calls is a value, not missing data.
+- **Errors:** `401` (central handler), `403` (no access), `422` (range refused), `503`
+  (retried as a safe read, then "unavailable"). ecommerce-ai echoes `X-Request-Id`, shown as the
+  error reference.
+
+### Documented but not built
+
+| Endpoint                                                                    | Why not                                                         |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Identity `GET /users`, `GET /users/{id}`, `GET /audit`                      | Read-only follow-up stories                                     |
+| Identity `POST /users`, `PATCH /users/{id}/status`, `PUT /users/{id}/roles` | Mutating (user creation, status and role changes): out of scope |
+| Orders `POST /orders/:id/confirm`, `POST /orders/:id/cancel`                | Mutating: out of scope                                          |
+| Notifications feed for an order                                             | Customer-scoped (US-05): the admin area does not show it        |
+
 ## Decisions recorded elsewhere
 
 - Roles and `customerId` for the session come from `GET /api/identity/users/me` (server-verified),
@@ -192,6 +244,22 @@ still holds; this adds what the feed and the badge rely on:
   [ADR 0001](adr/0001-access-token-in-memory-and-session-handling.md).
 
 ## Resolved
+
+- **A-28 Usage summary route**, resolved by the ecommerce-infra PR #30
+  (`chore(gateway): route the AI usage summary`, merged 2026-12-04): the router `ai-usage` routes
+  ``Path(`/api/ai/usage/summary`)`` to ecommerce-ai `/usage/summary` with the buffered chain
+  `[rate-limit-ai, api, strip-ai]`; ecommerce-ai enforces `ADMIN` itself. Checked on the real stack
+  the same day: through `:8090` the page's cost matched a direct read digit for digit (SC-002).
+  `aiUsagePaths.summary` and `getUsageSummary` call it like every other route; nothing changed in
+  the web.
+
+- **A-01 Approval decision route**, resolved by the ecommerce-infra PR #27
+  (`chore(gateway): route the assistant approval decision`, found merged on 2026-12-04): the router
+  `ai-chat-decision` routes `POST /api/ai/chat/conversations/{id}/approvals/{approvalId}`
+  (``PathRegexp(`^/api/ai/chat/conversations/[^/]+/approvals/[^/]+$`)``, middlewares
+  `[rate-limit-ai, api-stream, strip-ai]`, since it answers with SSE). `assistantPaths.approval`
+  and `decideApproval` call it through the gateway like every other call; nothing changed in the
+  web.
 
 - **A-04 Product price and currency**, resolved by ecommerce-inventory US-05 Product price
   (2026-12-01, ADR 0008): `GET /products` and `GET /products/{id}` carry

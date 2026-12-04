@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import type { RouteObject } from 'react-router';
+import { AdminPageRoute } from './AdminPageRoute';
 import { AdminRoute } from './AdminRoute';
 import { AppLayout } from './AppLayout';
 import { GuestOnly } from './guards/GuestOnly';
@@ -125,9 +126,32 @@ export function buildRoutes({ loadStyleguide }: RouteOptions = {}): RouteObject[
           ErrorBoundary: RouteError,
           children: [
             {
+              // US-07: admin frame + pages, all via React.lazy (never route-level `lazy`, R2).
               path: 'admin',
               ErrorBoundary: RouteError,
               Component: AdminRoute,
+              children: [
+                {
+                  index: true,
+                  ErrorBoundary: RouteError,
+                  element: <AdminPageRoute page="overview" />,
+                },
+                {
+                  path: 'orders',
+                  ErrorBoundary: RouteError,
+                  element: <AdminPageRoute page="orders" />,
+                },
+                {
+                  path: 'orders/:orderId',
+                  ErrorBoundary: RouteError,
+                  element: <AdminPageRoute page="order" />,
+                },
+                {
+                  path: 'ai-usage',
+                  ErrorBoundary: RouteError,
+                  element: <AdminPageRoute page="usage" />,
+                },
+              ],
             },
           ],
         },
