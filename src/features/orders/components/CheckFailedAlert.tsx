@@ -11,7 +11,7 @@ export interface CheckFailedAlertProps {
 
 /**
  * A background check for changes failed and checking has stopped (research R12): the content
- * shown stays, and this says so with Retry and the request reference when there is one.
+ * shown stays, and this says so with Try again and the request reference when there is one.
  */
 export function CheckFailedAlert({ error, onRetry }: CheckFailedAlertProps) {
   return (

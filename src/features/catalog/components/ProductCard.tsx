@@ -31,7 +31,7 @@ export function ProductCard({ product, linkState, onAdd }: ProductCardProps) {
           <Link
             to={`/products/${encodeURIComponent(product.id)}`}
             state={linkState}
-            className="underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
           >
             {product.name}
           </Link>

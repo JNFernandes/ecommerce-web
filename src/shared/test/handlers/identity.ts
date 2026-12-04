@@ -92,14 +92,20 @@ export function identityMe(profile: object): HttpHandler {
 
 export type IdentityFailure = 400 | 401 | 403 | 409 | 429 | 500 | 'network';
 
+/** The request id the failing Identity scenarios send in `X-Request-Id`. */
+export const IDENTITY_REQUEST_ID = 'req-fake-identity-1';
+
 /**
  * Overrides one endpoint with a failure: an HTTP status (body shaped like Identity's, never read
- * for copy) or a network error.
+ * for copy, with `X-Request-Id`) or a network error.
  */
 export function identityError(endpoint: IdentityEndpoint, failure: IdentityFailure): HttpHandler {
   return http[METHOD[endpoint]](identityUrls[endpoint], () =>
     failure === 'network'
       ? HttpResponse.error()
-      : HttpResponse.json({ message: 'fake error' }, { status: failure }),
+      : HttpResponse.json(
+          { message: 'fake error' },
+          { status: failure, headers: { 'X-Request-Id': IDENTITY_REQUEST_ID } },
+        ),
   );
 }

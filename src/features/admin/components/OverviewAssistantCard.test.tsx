@@ -64,7 +64,7 @@ describe('OverviewAssistantCard', () => {
     expect(
       screen.getByText("We couldn't reach the shop. Check your connection and try again."),
     ).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledOnce();
     await expectNoA11yViolations(container);
   });

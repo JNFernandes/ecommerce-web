@@ -2,7 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router';
+import { createMemoryRouter, matchRoutes, RouterProvider, type RouteObject } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/api/errors';
 import { setSessionNavigator } from '@/shared/api/unauthorized';
@@ -19,8 +19,11 @@ import { inventoryHandlers } from '@/shared/test/handlers/inventory';
 import {
   notificationDetailHandlers,
   notificationFixture,
+  notificationsHandlers,
 } from '@/shared/test/handlers/notifications';
 import {
+  cancelledDetail,
+  myOrdersHandlers,
   orderDetailHandlers,
   orderIds,
   orderQueryHandlers,
@@ -39,7 +42,8 @@ import { createQueryClient } from './queryClient';
 import layoutSource from './AppLayout.tsx?raw';
 import adminPageRouteSource from './AdminPageRoute.tsx?raw';
 import adminRouteSource from './AdminRoute.tsx?raw';
-import { buildRoutes, styleguideLoader } from './routes';
+import { DEMO_STEPS } from '@/features/demo/copy';
+import { buildRoutes, demoLoader, styleguideLoader } from './routes';
 import routesSource from './routes.tsx?raw';
 import { wireSession } from './sessionWiring';
 
@@ -162,7 +166,7 @@ describe('app routes', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Order assistant' }),
     ).toBeInTheDocument();
-    expect(document.title).toBe('Order assistant');
+    expect(document.title).toBe('Order assistant | Parcel');
     await expectNoA11yViolations(container);
   });
 
@@ -268,6 +272,126 @@ describe('app routes', () => {
     expect(screen.getByRole('dialog', { name: 'Cancel this order?' })).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Every route's browser tab title (specs/008 contracts/ui.md § Page titles): the page name alone
+ * while loading or on failure, and the item part once the data is known.
+ */
+describe('page titles', () => {
+  async function expectTitle(title: string) {
+    await waitFor(() => {
+      expect(document.title).toBe(title);
+    });
+  }
+
+  it.each([
+    ['/', 'Shop | Parcel'],
+    ['/sign-in', 'Sign in | Parcel'],
+    ['/register', 'Create an account | Parcel'],
+    ['/no/such/page', 'Page not found | Parcel'],
+    ['/styleguide', 'Styleguide | Parcel'],
+  ])('should_title_the_public_page_%s', async (path, title) => {
+    renderAt(path);
+    await expectTitle(title);
+  });
+
+  it('should_title_the_product_page_with_the_product_name', async () => {
+    renderAt('/products/SKU-004');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '27-inch Monitor' }),
+    ).toBeInTheDocument();
+    await expectTitle('27-inch Monitor | Parcel');
+  });
+
+  it('should_title_the_cart_page', async () => {
+    startTestSession();
+    renderAt('/cart');
+    await expectTitle('Cart | Parcel');
+  });
+
+  it('should_title_the_orders_page', async () => {
+    startTestSession();
+    server.use(myOrdersHandlers.mixed().handler);
+    renderAt('/orders');
+    await expectTitle('Orders | Parcel');
+  });
+
+  it('should_title_the_order_detail_page_with_its_short_id', async () => {
+    startTestSession();
+    server.use(orderDetailHandlers.confirmed().handler);
+    renderAt(`/orders/${orderIds.confirmed}`);
+    await expectTitle('Order BBBBBBBB | Parcel');
+  });
+
+  it('should_title_the_order_detail_page_without_an_id_when_the_order_fails_to_load', async () => {
+    startTestSession();
+    server.use(orderDetailHandlers.notFound().handler);
+    renderAt(`/orders/${orderIds.missing}`);
+    await expectTitle('Order | Parcel');
+    // Still the page name alone once the failure has settled.
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(document.title).toBe('Order | Parcel');
+  });
+
+  it('should_title_the_order_placed_page_with_its_short_id', async () => {
+    startTestSession();
+    server.use(orderQueryHandlers.pending().handler);
+    renderAt(`/orders/placed/${PLACED_ORDER_ID}`);
+    await expectTitle('Order placed 7C9E6679 | Parcel');
+  });
+
+  it('should_title_the_notifications_page', async () => {
+    startTestSession();
+    server.use(notificationsHandlers.items([]).handler);
+    renderAt('/notifications');
+    await expectTitle('Notifications | Parcel');
+  });
+
+  it('should_title_the_notification_detail_page_with_its_type', async () => {
+    startTestSession();
+    const item = notificationFixture({ type: 'ORDER_CONFIRMED' });
+    server.use(notificationDetailHandlers.one([item]).handler);
+    renderAt(`/notifications/${item.id}`);
+    await expectTitle('Order confirmed | Parcel');
+  });
+});
+
+/** The demo guide exists only when `loadDemo` is passed (VITE_DEMO_MODE, specs/008 research R9). */
+describe('demo guide route', () => {
+  it('should_serve_the_guide_publicly_when_demo_mode_is_on', async () => {
+    const { container } = renderAt('/demo', buildRoutes({ loadDemo: demoLoader }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Demo guide' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.title).toBe('Demo guide | Parcel');
+    });
+    await expectNoA11yViolations(container);
+  });
+
+  it('should_show_page_not_found_when_demo_mode_is_off', async () => {
+    renderAt('/demo', buildRoutes());
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
+    ).toBeInTheDocument();
+  });
+
+  it('should_link_every_step_to_a_real_route', () => {
+    const routes = buildRoutes();
+    for (const step of DEMO_STEPS) {
+      const matched = matchRoutes(routes, step.link.to) ?? [];
+      expect(matched.at(-1)?.route.path, step.link.to).not.toBe('*');
+      expect(matched.length, step.link.to).toBeGreaterThan(0);
+    }
+  });
+
+  it('should_add_no_link_to_the_guide_in_the_shell', async () => {
+    renderAt('/', buildRoutes({ loadDemo: demoLoader }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Shop' })).toBeInTheDocument();
+    expect(document.querySelector('a[href="/demo"]')).toBeNull();
   });
 });
 
@@ -546,17 +670,26 @@ describe('route protection', () => {
         'page',
       );
       await waitFor(() => {
-        expect(document.title).toBe('Admin overview');
+        expect(document.title).toBe('Admin overview | Parcel');
       });
       await expectNoA11yViolations(container);
     });
 
     it.each([
-      ['/admin/orders', 'All orders', 'All orders · Admin', 'Orders'],
-      [`/admin/orders/${ADMIN_ORDER_ID}`, 'Order 2EF4C203', 'Order 2EF4C203 · Admin', 'Orders'],
-      ['/admin/ai-usage', 'AI usage', 'AI usage · Admin', 'AI usage'],
+      ['/admin/orders', 'All orders', 'All orders | Parcel', 'Orders'],
+      [
+        `/admin/orders/${ADMIN_ORDER_ID}`,
+        'Order 2EF4C203',
+        'Admin order 2EF4C203 | Parcel',
+        'Orders',
+      ],
+      ['/admin/ai-usage', 'AI usage', 'AI usage | Parcel', 'AI usage'],
     ])('should_render_%s_with_its_heading_and_title', async (path, heading, title, current) => {
       startTestSession(testAdminProfile);
+      // The order page adds its short id to the title only once the order has loaded.
+      server.use(
+        orderDetailHandlers.order({ ...cancelledDetail, orderId: ADMIN_ORDER_ID }).handler,
+      );
       renderAt(path);
       expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
       await waitFor(() => {
@@ -627,7 +760,7 @@ describe('admin guard (US-07)', () => {
       ),
     ).toBeInTheDocument();
     await waitFor(() => {
-      expect(document.title).toBe('You do not have access');
+      expect(document.title).toBe('No access | Parcel');
     });
     expect(locationOf(router)).toBe(path);
     expect(screen.queryByRole('navigation', { name: 'Admin' })).not.toBeInTheDocument();

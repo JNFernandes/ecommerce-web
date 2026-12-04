@@ -19,6 +19,17 @@ describe('Starters', () => {
     await expectNoA11yViolations(container);
   });
 
+  // The demo guide (src/features/demo/copy.ts) repeats two of these literals as copyable prompts.
+  // Features never import each other, so both tests pin the words: a change here must change
+  // the guide too (specs/008 research R9).
+  it('should_keep_the_two_starters_the_demo_guide_repeats', () => {
+    render(<Starters onPick={vi.fn()} />);
+    expect(
+      screen.getByRole('button', { name: 'What is the status of my last order?' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel my pending order' })).toBeInTheDocument();
+  });
+
   it('should_pick_the_starter_text', async () => {
     const onPick = vi.fn();
     render(<Starters onPick={onPick} />);

@@ -70,7 +70,7 @@ describe('CartPage', () => {
       'tabindex',
       '-1',
     );
-    expect(document.title).toBe('Your cart');
+    expect(document.title).toBe('Cart | Parcel');
   });
 
   it('should_show_the_empty_state_with_a_way_back_to_the_shop', async () => {
@@ -261,7 +261,7 @@ describe('CartPage', () => {
       await expectNoA11yViolations(container);
 
       server.use(withStock('SKU-001', 10), withStock('SKU-004', 5));
-      await userEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+      await userEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
       await waitFor(() => {
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       });

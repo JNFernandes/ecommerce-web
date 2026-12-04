@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { cn } from '@/shared/lib/cn';
+import { useCanGoBack } from '@/shared/lib/useCanGoBack';
+import { Button } from './Button';
 import { buttonBase, BUTTON_VARIANTS } from './buttonStyles';
 import { LockIcon } from './icons';
 
@@ -13,6 +15,11 @@ export interface NoAccessStateProps {
   readonly homeHref?: string;
   /** `1` when this state is the whole page (its heading then takes route focus). */
   readonly headingLevel?: 1 | 2;
+  /**
+   * Actions under the description (e.g. `<NoAccessActions />`). When given, they replace the
+   * default "Go to the home page" link.
+   */
+  readonly actions?: ReactNode;
   readonly className?: string;
 }
 
@@ -25,6 +32,7 @@ export function NoAccessState({
   description,
   homeHref = '/',
   headingLevel = 2,
+  actions,
   className,
 }: NoAccessStateProps) {
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
@@ -43,9 +51,37 @@ export function NoAccessState({
         {title}
       </Heading>
       <div className="text-base text-ink-soft">{description}</div>
-      <Link to={homeHref} className={`${buttonBase} ${BUTTON_VARIANTS.neutral}`}>
-        Go to the home page
-      </Link>
+      {actions ?? (
+        <Link to={homeHref} className={`${buttonBase} ${BUTTON_VARIANTS.neutral}`}>
+          Go to the home page
+        </Link>
+      )}
     </section>
+  );
+}
+
+/**
+ * The page-level way out of a no-access state (specs/008 contracts/ui.md): "Go to the shop"
+ * (primary) and, only when the tab has an earlier page, "Go back".
+ */
+export function NoAccessActions() {
+  const navigate = useNavigate();
+  const canGoBack = useCanGoBack();
+  return (
+    <div className="flex flex-wrap gap-3">
+      <Link to="/" className={`${buttonBase} ${BUTTON_VARIANTS.primary}`}>
+        Go to the shop
+      </Link>
+      {canGoBack ? (
+        <Button
+          variant="neutral"
+          onClick={() => {
+            void navigate(-1);
+          }}
+        >
+          Go back
+        </Button>
+      ) : null}
+    </div>
   );
 }

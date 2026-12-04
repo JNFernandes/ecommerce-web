@@ -57,6 +57,9 @@ export function useOrdersList(tab: OrdersTab): UseOrdersListResult {
     initialPageParam: 0,
     getNextPageParam: nextOffset,
     enabled: customerId !== null,
+    // Fresh for 30 s and re-read on focus; pending rows are kept live by `useOrdersLiveStatus`.
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
   });
   const { data, fetchNextPage, refetch } = query;
 

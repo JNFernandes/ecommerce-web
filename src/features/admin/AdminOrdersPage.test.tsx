@@ -5,7 +5,11 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNoA11yViolations } from '@/shared/test/axe';
 import { adminOrdersAnswer, adminOrdersHandlers, adminRow } from '@/shared/test/handlers/admin';
-import { variablesOf, type RecordingHandler } from '@/shared/test/handlers/orders';
+import {
+  ORDERS_REQUEST_ID,
+  variablesOf,
+  type RecordingHandler,
+} from '@/shared/test/handlers/orders';
 import { createTestQueryClient } from '@/shared/test/render';
 import { server } from '@/shared/test/server';
 import { resetSession, startTestSession, testAdminProfile } from '@/shared/test/session';
@@ -56,7 +60,7 @@ describe('AdminOrdersPage', () => {
   it('should_have_the_title_a_focusable_heading_and_the_intro', async () => {
     use(adminOrdersHandlers.allStatuses());
     const { container } = renderPage();
-    expect(document.title).toBe('All orders · Admin');
+    expect(document.title).toBe('All orders | Parcel');
     expect(screen.getByRole('heading', { level: 1, name: 'All orders' })).toHaveAttribute(
       'tabindex',
       '-1',
@@ -192,6 +196,23 @@ describe('AdminOrdersPage', () => {
     });
   });
 
+  it('should_show_the_reference_when_load_more_fails_with_one', async () => {
+    const user = userEvent.setup();
+    use(
+      adminOrdersHandlers.sequence(
+        adminOrdersAnswer(
+          Array.from({ length: 20 }, (_, i) => adminRow(i + 1)),
+          { totalCount: 21, hasNextPage: true },
+        ),
+        { status: 500 },
+      ),
+    );
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Load more' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(`Reference: ${ORDERS_REQUEST_ID}`);
+  });
+
   it('should_show_updating_while_pending_rows_are_checked', async () => {
     use(adminOrdersHandlers.allStatuses());
     renderPage();
@@ -204,11 +225,13 @@ describe('AdminOrdersPage', () => {
       adminOrdersHandlers.sequence({ status: 500 }, adminOrdersAnswer([adminRow(2)])),
     );
     const { container } = renderPage();
-    expect(await screen.findByText('Something went wrong loading this page.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Something went wrong loading this page. Try again.'),
+    ).toBeInTheDocument();
     expect(screen.getByText('req-fake-orders-1')).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\b500\b/);
     await expectNoA11yViolations(container);
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => {
       expect(rows()).toHaveLength(1);
     });
@@ -221,10 +244,11 @@ describe('AdminOrdersPage', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'You do not have access' }),
     ).toBeInTheDocument();
-    expect(document.title).toBe('You do not have access');
+    expect(document.title).toBe('No access | Parcel');
     expect(screen.queryByRole('heading', { name: 'All orders' })).not.toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Admin' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to the shop' })).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
     await expectNoA11yViolations(container);
   });
 
@@ -259,5 +283,15 @@ describe('AdminOrdersPage', () => {
         .filter((text) => text !== 'Load more'),
     ).toEqual([]);
     expect(screen.getAllByRole('tab')).toHaveLength(4);
+  });
+
+  it('should_show_an_unknown_status_with_the_neutral_badge', async () => {
+    use(adminOrdersHandlers.unknownStatus());
+    const { container } = renderPage();
+    await screen.findByRole('table');
+    const [row] = rows();
+    const badge = within(row as HTMLElement).getByText('Unknown');
+    expect(badge.querySelector('svg')).not.toBeNull();
+    await expectNoA11yViolations(container);
   });
 });

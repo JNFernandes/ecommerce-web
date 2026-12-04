@@ -45,11 +45,17 @@ export function useAdminOverview(): UseAdminOverviewResult {
   const ordersQuery = useQuery({
     queryKey: adminKeys.ordersOverview(),
     queryFn: ({ signal }) => listAllOrders({ offset: 0 }, { signal }),
+    // A snapshot of the newest orders: fresh for 30 s, re-read on focus, never polled.
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
   });
   const usageQuery = useQuery({
     queryKey: adminKeys.usage({ from: today, to: today, groupBy: 'day' }),
     queryFn: ({ signal }) =>
       getUsageSummary({ from: today, to: today, groupBy: 'day' }, { signal }),
+    // Today's usage totals: fresh for 30 s, re-read on focus, never polled.
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
   });
 
   const refetchOrders = ordersQuery.refetch;

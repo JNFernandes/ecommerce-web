@@ -100,7 +100,7 @@ describe('RegisterPage', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Create an account' }),
     ).toBeInTheDocument();
-    expect(document.title).toBe('Create an account');
+    expect(document.title).toBe('Create an account | Parcel');
     const { name, email, password } = fields();
     expect(name).toHaveAttribute('autocomplete', 'name');
     expect(email).toHaveAttribute('type', 'email');

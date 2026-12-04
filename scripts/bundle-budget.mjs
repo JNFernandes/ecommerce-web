@@ -32,3 +32,40 @@ export function measure(manifest, sizeOf) {
     .reduce((s, f) => s + sizeOf(f), 0);
   return { initialSize, lazy };
 }
+
+/** The demo guide's folder: present in a manifest only when the build had demo mode on. */
+const DEMO_FOLDER = 'src/features/demo/';
+
+/** Every `src/features/demo/` source in a Vite manifest (empty when the guide is absent). */
+export function demoSources(manifest) {
+  return Object.entries(manifest)
+    .map(([key, chunk]) => chunk.src ?? key)
+    .filter((source) => source.startsWith(DEMO_FOLDER));
+}
+
+/** One row per budgeted chunk: the initial set first, then each lazy entry. */
+export function report({ initialSize, lazy }) {
+  const row = (chunk, kind, size, budget) => ({ chunk, kind, size, budget, pass: size <= budget });
+  return [
+    row('initial', 'initial', initialSize, INITIAL_BUDGET),
+    ...lazy.map((chunk) => row(chunk.name, 'lazy', chunk.size, LAZY_BUDGET)),
+  ];
+}
+
+const kb = (bytes) => `${(bytes / KB).toFixed(1)} kB`;
+
+/** The report as a Markdown table for the GitHub job summary. */
+export function toMarkdown(rows) {
+  const lines = [
+    '### Bundle sizes (gzip)',
+    '',
+    '| Chunk | Kind | Size | Budget | Result |',
+    '| --- | --- | ---: | ---: | --- |',
+    ...rows.map(
+      (r) =>
+        `| ${r.chunk} | ${r.kind} | ${kb(r.size)} | ${kb(r.budget)} | ${r.pass ? '✅ pass' : '❌ fail'} |`,
+    ),
+    '',
+  ];
+  return lines.join('\n');
+}

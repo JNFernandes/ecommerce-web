@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { ErrorState } from '@/shared/ui/ErrorState';
+import { PageTitle } from '@/shared/ui/PageTitle';
 import { Pagination } from '@/shared/ui/Pagination';
 import type { ProductLinkState } from './components/ProductCard';
 import { ProductGrid, ProductGridSkeleton } from './components/ProductGrid';
@@ -32,7 +33,7 @@ export function ShopPage() {
   } = useShop();
   return (
     <section className="flex flex-col gap-6">
-      <title>Shop</title>
+      <PageTitle page="Shop" />
       <h1 tabIndex={-1} className="text-2xl font-semibold text-ink">
         Shop
       </h1>

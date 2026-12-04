@@ -5,7 +5,8 @@ import { formatDateTime } from '@/shared/lib/time';
 import { AssistantExplanation } from '@/shared/ui/AssistantExplanation';
 import { ErrorState } from '@/shared/ui/ErrorState';
 import { ChevronLeftIcon } from '@/shared/ui/icons';
-import { NoAccessState } from '@/shared/ui/NoAccessState';
+import { NoAccessActions, NoAccessState } from '@/shared/ui/NoAccessState';
+import { PageTitle } from '@/shared/ui/PageTitle';
 import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { NotificationTypeLabel } from './components/NotificationTypeLabel';
 import { useNotification, type UseNotificationResult } from './hooks/useNotification';
@@ -93,6 +94,7 @@ function DetailContent({ view }: { readonly view: UseNotificationResult }) {
           <NoAccessState
             title="You don't have access to notifications."
             description="This account can't view notifications."
+            actions={<NoAccessActions />}
           />
         </>
       );
@@ -101,11 +103,10 @@ function DetailContent({ view }: { readonly view: UseNotificationResult }) {
         <>
           <Heading title="Notification" />
           <ErrorState
-            title="We couldn't load this notification."
+            title="We couldn't load this notification"
             description={errorCause(view.error)}
             requestId={view.error?.requestId}
             onRetry={view.retry}
-            retryLabel="Retry"
           />
         </>
       );
@@ -116,10 +117,19 @@ function DetailContent({ view }: { readonly view: UseNotificationResult }) {
   }
 }
 
-function Heading({ title, children }: { readonly title: string; readonly children?: ReactNode }) {
+function Heading({
+  title,
+  page = 'Notification',
+  children,
+}: {
+  readonly title: string;
+  /** The page name for the document title: the type label once loaded, else "Notification". */
+  readonly page?: string;
+  readonly children?: ReactNode;
+}) {
   return (
     <>
-      <title>{title}</title>
+      <PageTitle page={page} />
       <h1 tabIndex={-1} className="text-2xl font-semibold break-words text-ink">
         {children ?? title}
       </h1>
@@ -147,7 +157,7 @@ function NotificationView({
     ) : null;
   return (
     <>
-      <Heading title={notification.word}>
+      <Heading title={notification.word} page={notification.word}>
         <NotificationTypeLabel kind={notification.kind} />
       </Heading>
       <time dateTime={valid ? notification.createdAt : undefined} className="text-sm text-ink-soft">

@@ -23,7 +23,7 @@ function account(overrides: Partial<Account> = {}): Account {
 
 function header(overrides: Partial<AppHeaderProps> = {}) {
   const props: AppHeaderProps = {
-    brand: 'Shop',
+    brand: 'Parcel',
     nav: [
       { to: '/', label: 'Shop' },
       { to: '/orders', label: 'Orders' },
@@ -56,9 +56,8 @@ describe('AppHeader', () => {
     });
     expect(avatar).toHaveTextContent('AL');
     expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
-    for (const link of screen.getAllByRole('link', { name: 'Shop' })) {
-      expect(link).toHaveAttribute('href', '/');
-    }
+    expect(screen.getByRole('link', { name: 'Parcel' })).toHaveAttribute('href', '/');
+    expect(within(nav).getByRole('link', { name: 'Shop' })).toHaveAttribute('href', '/');
     await expectNoA11yViolations(container);
   });
 
@@ -262,5 +261,25 @@ describe('PageShell', () => {
       '#main-content',
     );
     await expectNoA11yViolations(container);
+  });
+
+  it('should_make_the_skip_link_the_first_tab_stop_and_target_a_focusable_main', async () => {
+    const user = userEvent.setup();
+    const { ui } = header();
+    renderWithRouter(
+      <PageShell header={ui}>
+        <h1>Home</h1>
+      </PageShell>,
+    );
+    await user.tab();
+    const skip = screen.getByRole('link', { name: 'Skip to content' });
+    expect(skip).toHaveFocus();
+    // jsdom does not move focus on a fragment link, so the target is checked to be focusable;
+    // e2e/navigation.spec.ts presses Enter in a real browser.
+    const main = screen.getByRole('main');
+    expect(skip.getAttribute('href')).toBe(`#${main.id}`);
+    expect(main).toHaveAttribute('tabindex', '-1');
+    main.focus();
+    expect(main).toHaveFocus();
   });
 });

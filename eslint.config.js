@@ -24,7 +24,15 @@ const securitySyntax = [
   },
 ];
 
-/** Principle VI: tokens only. */
+/** Research R2: every document title goes through the PageTitle primitive ("{page} | Parcel"). */
+const titleSyntax = [
+  {
+    selector: "JSXOpeningElement[name.name='title']",
+    message: 'Use PageTitle from shared/ui.',
+  },
+];
+
+/** Principle VI: tokens only (colours, pixels, font families and styles), plus page titles. */
 const designSyntax = [
   {
     selector:
@@ -37,15 +45,27 @@ const designSyntax = [
     message: 'Arbitrary Tailwind colour or pixel values are prohibited: use a design token.',
   },
   {
-    selector: "JSXAttribute[name.name='style']",
-    message: 'Inline styles are prohibited in features and primitives: use tokens and utilities.',
+    selector: 'Literal[value=/\\bfont-\\[/], TemplateElement[value.raw=/\\bfont-\\[/]',
+    message: 'Arbitrary font families are prohibited: use the font tokens (docs/design-system.md).',
   },
+  {
+    // Outside arbitrary brackets: `bg-[rgb(…)]` is already caught by the rule above.
+    selector:
+      'Literal[value=/(^|[^\\[\\w-])(rgba?|hsla?|oklch)\\(/], TemplateElement[value.raw=/(^|[^\\[\\w-])(rgba?|hsla?|oklch)\\(/]',
+    message: 'Raw colour functions are prohibited: use a design token (docs/design-system.md).',
+  },
+  {
+    selector: "JSXAttribute[name.name='style']",
+    message: 'Inline styles are prohibited: use tokens and utilities.',
+  },
+  ...titleSyntax,
 ];
 
 export default tseslint.config(
   {
     ignores: [
       'dist',
+      'dist-demo',
       'coverage',
       'playwright-report',
       'test-results',
@@ -79,10 +99,23 @@ export default tseslint.config(
     },
   },
   {
-    // Principle VI: features and primitives use tokens, never ad-hoc colours, pixels or styles.
-    files: ['src/features/**/*.{ts,tsx}', 'src/shared/ui/**/*.{ts,tsx}'],
+    // Principle VI: features, primitives and the app shell (layouts, guards, pages, styleguide) use
+    // tokens, never ad-hoc colours, pixels, font families or styles, and title pages through
+    // PageTitle (research R20).
+    files: ['src/features/**/*.{ts,tsx}', 'src/shared/ui/**/*.{ts,tsx}', 'src/app/**/*.tsx'],
     ignores: ['**/*.test.{ts,tsx}'],
     rules: { 'no-restricted-syntax': ['error', ...securitySyntax, ...designSyntax] },
+  },
+  {
+    // The one place a raw <title> is rendered.
+    files: ['src/shared/ui/PageTitle.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...securitySyntax,
+        ...designSyntax.filter((rule) => !titleSyntax.includes(rule)),
+      ],
+    },
   },
   {
     // Tests may read browser storage to assert that nothing was written there.
@@ -91,6 +124,7 @@ export default tseslint.config(
       'no-restricted-syntax': [
         'error',
         ...securitySyntax.filter((rule) => !rule.selector.includes('Storage')),
+        ...titleSyntax,
       ],
     },
   },

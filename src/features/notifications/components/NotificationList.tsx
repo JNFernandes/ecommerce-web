@@ -21,7 +21,7 @@ export interface NotificationListProps {
 /**
  * The feed's list with "Showing X of Y" and "Load more" (contracts/ui.md, FR-005, FR-006): one
  * list item per notification in reading order; after a page loads, focus moves to the first new
- * entry's link. A failed page keeps the entries and shows an inline error with Retry.
+ * entry's link. A failed page keeps the entries and shows an inline error with Try again.
  */
 export function NotificationList({
   rows,
@@ -65,7 +65,7 @@ export function NotificationList({
               </p>
             ) : null}
             <Button variant="outline" onClick={onRetryMore}>
-              Retry
+              Try again
             </Button>
           </div>
         </Alert>

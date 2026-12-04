@@ -2,8 +2,9 @@ import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { shortOrderId } from '@/shared/lib/orders';
 import { BUTTON_VARIANTS, buttonBase } from '@/shared/ui/buttonStyles';
-import { NoAccessState } from '@/shared/ui/NoAccessState';
+import { NoAccessActions, NoAccessState } from '@/shared/ui/NoAccessState';
 import { OrderRail } from '@/shared/ui/OrderRail';
+import { PageTitle } from '@/shared/ui/PageTitle';
 import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { UpdatingIndicator } from '@/shared/ui/UpdatingIndicator';
 import { AdminFailureState } from './components/AdminFailureState';
@@ -17,10 +18,11 @@ import {
   BREADCRUMB_LABEL,
   LOADING_ORDER,
   NO_ACCESS_DESCRIPTION,
+  NO_ACCESS_PAGE,
   NO_ACCESS_TITLE,
   ORDER_NOT_FOUND,
   ORDER_NOT_FOUND_DESCRIPTION,
-  ORDER_NOT_FOUND_TITLE,
+  ORDER_PAGE,
   ORDER_TIMELINE_LABEL,
   orderDocumentTitle,
   orderTitle,
@@ -30,7 +32,7 @@ import {
 } from './lib/copy';
 
 const linkClasses =
-  'inline-flex min-h-11 items-center font-semibold text-spruce underline-offset-2 hover:underline';
+  'inline-flex min-h-11 min-w-11 items-center font-semibold text-spruce underline-offset-2 hover:underline';
 
 /** Admin › All orders › Order 2EF4C203, the last one the current page. */
 function Breadcrumb({ current }: { readonly current: string }) {
@@ -68,7 +70,7 @@ function Heading({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <title>{documentTitle}</title>
+      <PageTitle page={documentTitle} />
       <h1 tabIndex={-1} className="text-2xl font-semibold break-words text-ink">
         {title}
       </h1>
@@ -99,11 +101,12 @@ export function AdminOrderPage() {
   if (view.state === 'forbidden') {
     return (
       <>
-        <title>{NO_ACCESS_TITLE}</title>
+        <PageTitle page={NO_ACCESS_PAGE} />
         <NoAccessState
           headingLevel={1}
           title={NO_ACCESS_TITLE}
           description={NO_ACCESS_DESCRIPTION}
+          actions={<NoAccessActions />}
         />
       </>
     );
@@ -122,7 +125,8 @@ export function AdminOrderPage() {
 }
 
 function Content({ view, short }: { readonly view: UseAdminOrderResult; readonly short: string }) {
-  const heading = <Heading title={orderTitle(short)} documentTitle={orderDocumentTitle(short)} />;
+  // The short id joins the title only once the order is loaded (contracts/ui.md § Page titles).
+  const heading = <Heading title={orderTitle(short)} documentTitle={ORDER_PAGE} />;
   switch (view.state) {
     case 'loading':
       return (
@@ -138,7 +142,7 @@ function Content({ view, short }: { readonly view: UseAdminOrderResult; readonly
     case 'notFound':
       return (
         <>
-          <Heading title={ORDER_NOT_FOUND} documentTitle={ORDER_NOT_FOUND_TITLE} />
+          <Heading title={ORDER_NOT_FOUND} documentTitle={ORDER_PAGE} />
           <div className="flex flex-col items-start gap-3 rounded-panel border border-line bg-paper p-6">
             <p className="max-w-prose text-base text-ink-soft">{ORDER_NOT_FOUND_DESCRIPTION}</p>
             <Link to="/admin/orders" className={`${buttonBase} ${BUTTON_VARIANTS.outline}`}>

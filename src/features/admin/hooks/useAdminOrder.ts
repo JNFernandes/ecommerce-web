@@ -58,6 +58,7 @@ export function useAdminOrder(orderId: string): UseAdminOrderResult {
     staleTime: 0,
     refetchInterval: polling.refetchInterval,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: polling.refetchOnWindowFocus,
   });
   const { data, refetch } = query;
   const malformed = query.isError && isMalformedOrderIdError(query.error);

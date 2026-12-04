@@ -52,7 +52,7 @@ describe('AdminOverviewPage', () => {
     server.use(adminOrdersHandlers.allStatuses().handler);
     server.use(usageHandlers.summary(usageByDay(1, '2026-12-04')).handler);
     const { container } = renderPage();
-    expect(document.title).toBe('Admin overview');
+    expect(document.title).toBe('Admin overview | Parcel');
     expect(screen.getByRole('heading', { level: 1, name: 'Admin' })).toHaveAttribute(
       'tabindex',
       '-1',
@@ -77,10 +77,12 @@ describe('AdminOverviewPage', () => {
     server.use(usageHandlers.server().handler);
     const { container } = renderPage();
     expect(
-      await within(card('Assistant')).findByText('Something went wrong loading this page.'),
+      await within(card('Assistant')).findByText(
+        'Something went wrong loading this page. Try again.',
+      ),
     ).toBeInTheDocument();
     expect(
-      within(card('Guardrails')).getByText('Something went wrong loading this page.'),
+      within(card('Guardrails')).getByText('Something went wrong loading this page. Try again.'),
     ).toBeInTheDocument();
     expect(
       await within(card('Orders')).findByText('On the newest 3 orders · 3 orders in total'),

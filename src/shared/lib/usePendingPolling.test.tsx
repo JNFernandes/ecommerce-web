@@ -27,6 +27,7 @@ function setup(initial: Props, fail = false) {
         staleTime: 0,
         refetchInterval: polling.refetchInterval,
         refetchIntervalInBackground: false,
+        refetchOnWindowFocus: polling.refetchOnWindowFocus,
       });
       return { polling, query };
     },
@@ -121,6 +122,35 @@ describe('usePendingPolling', () => {
     expect(fetches.count).toBe(12);
     await advance(3_000);
     expect(fetches.count).toBe(13);
+  });
+
+  it('should_not_check_or_restart_on_a_focus_event_while_the_tab_stays_visible', async () => {
+    const { fetches } = setup({ active: true, watch: 'PENDING' });
+    await advance(0);
+    await tenFastChecks();
+    expect(fetches.count).toBe(11);
+    // A visibility or focus event with the tab visible throughout (FR-062, US-08 polling.spec).
+    act(() => {
+      window.dispatchEvent(new Event('visibilitychange'));
+    });
+    await advance(0);
+    expect(fetches.count).toBe(11);
+    // The back-off is not restarted: the next check is still 6 s after the last one.
+    await advance(3_000);
+    expect(fetches.count).toBe(11);
+    await advance(3_000);
+    expect(fetches.count).toBe(12);
+  });
+
+  it('should_check_on_focus_as_usual_when_not_polling', async () => {
+    const { fetches } = setup({ active: false, watch: 'CONFIRMED' });
+    await advance(0);
+    expect(fetches.count).toBe(1);
+    act(() => {
+      window.dispatchEvent(new Event('visibilitychange'));
+    });
+    await advance(0);
+    expect(fetches.count).toBe(2);
   });
 
   it('should_stop_while_the_query_is_in_error', async () => {

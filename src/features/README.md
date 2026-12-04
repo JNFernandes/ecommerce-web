@@ -1,7 +1,7 @@
 # src/features
 
 One folder per feature (`auth`, `catalog`, `cart`, `checkout`, `orders`, `notifications`,
-`assistant`, `admin`), each holding its screens, components, hooks, local types and tests.
+`assistant`, `admin`, `demo`), each holding its screens, components, hooks, local types and tests.
 
 - **Responsibility:** product behaviour. Feature hooks (`use<Feature…>`) are the view model: they
   own queries, mutations, derived state and actions. Components only render.
@@ -9,7 +9,7 @@ One folder per feature (`auth`, `catalog`, `cart`, `checkout`, `orders`, `notifi
 - **Forbidden:** another feature (move shared code to `src/shared`), `src/app`.
 - Each feature has exactly one TanStack Query key factory.
 
-Features so far (US-01 to US-07):
+Features so far (US-01 to US-08):
 
 - `auth`: sign-in and register screens, `useSignOut`, the `authKeys` factory. The screens are
   exported from `auth/pages` (loaded lazily by the router) and the hooks from `auth/index`, so
@@ -68,5 +68,12 @@ Features so far (US-01 to US-07):
   `shared/api/services/*`), so it imports no other feature.
 - `catalog` (US-02): the Shop (home page) and the product detail page, the `catalogKeys` factory.
   The screens are exported from `catalog/pages` (lazy) and the key factory from `catalog/index`.
+- `demo` (US-08): the public demo guide at `/demo`, built only when `VITE_DEMO_MODE=true` (the
+  app passes `demoLoader` to the routes; otherwise `/demo` is the 404 page and the bundle check
+  fails if any `src/features/demo/` source is emitted). `demo/pages` exports `DemoPage` (eight
+  steps from `copy.ts`, example account emails, never a password); `CopyPromptButton` copies a
+  prompt through `useCopyToClipboard` (from `shared/lib`). It imports only `shared`, has no server
+  state and so no key factory. Its two prompts repeat assistant starters word for word, pinned by
+  a test in each feature.
 
 The other features arrive with their user stories.

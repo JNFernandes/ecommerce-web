@@ -2,14 +2,16 @@ import { Outlet, useLocation, useNavigation } from 'react-router';
 import { useSignOut } from '@/features/auth';
 import { useNotificationBadge } from '@/features/notifications';
 import { SIGN_IN_PATH } from '@/shared/api/unauthorized';
+import { BRAND } from '@/shared/lib/brand';
 import { initialsOf } from '@/shared/lib/initials';
+import { useOnlineStatus } from '@/shared/lib/useOnlineStatus';
 import { useCartCount } from '@/shared/store/cart';
 import { hasRole, useSession, type SessionProfile } from '@/shared/store/session';
 import { useUiStore } from '@/shared/store/ui';
 import { AppHeader, type NavItem } from '@/shared/ui/AppHeader';
+import { OfflineBanner } from '@/shared/ui/OfflineBanner';
 import { PageShell } from '@/shared/ui/PageShell';
 import { ToastRegion } from '@/shared/ui/Toast';
-import { BRAND } from './brand';
 import { PageSkeleton } from './PageSkeleton';
 import { useRouteFocus } from './useRouteFocus';
 
@@ -28,7 +30,7 @@ function navFor(profile: SessionProfile | null): readonly NavItem[] {
 
 /**
  * Layout of every page: header (with the in-memory cart's count and, signed in, the "Ask
- * assistant" link), main content and the toast region. While the next page's chunk
+ * assistant" link), the offline banner under it, main content and the toast region. While the next page's chunk
  * loads, the page skeleton replaces the content (after 300 ms); after each navigation, focus moves
  * to the new page's heading.
  */
@@ -44,6 +46,7 @@ export function AppLayout() {
   const dismissToast = useUiStore((s) => s.dismissToast);
   const cartCount = useCartCount();
   const badge = useNotificationBadge();
+  const online = useOnlineStatus();
 
   const account = profile
     ? {
@@ -60,13 +63,16 @@ export function AppLayout() {
   return (
     <PageShell
       header={
-        <AppHeader
-          brand={BRAND}
-          nav={navFor(profile)}
-          signInHref={SIGN_IN_PATH}
-          cart={{ href: '/cart', count: cartCount }}
-          account={account}
-        />
+        <>
+          <AppHeader
+            brand={BRAND}
+            nav={navFor(profile)}
+            signInHref={SIGN_IN_PATH}
+            cart={{ href: '/cart', count: cartCount }}
+            account={account}
+          />
+          <OfflineBanner offline={!online} />
+        </>
       }
     >
       {loading ? <PageSkeleton /> : <Outlet />}

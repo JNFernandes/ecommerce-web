@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router';
 import { hasRole, useSession, type Role } from '@/shared/store/session';
-import { NoAccessState } from '@/shared/ui/NoAccessState';
+import { NoAccessActions, NoAccessState } from '@/shared/ui/NoAccessState';
+import { PageTitle } from '@/shared/ui/PageTitle';
 
 export interface RequireRoleProps {
   readonly role: Role;
@@ -16,10 +17,11 @@ export function RequireRole({ role }: RequireRoleProps) {
   if (hasRole(profile, role)) return <Outlet />;
   return (
     <>
-      <title>You do not have access</title>
+      <PageTitle page="No access" />
       <NoAccessState
         headingLevel={1}
         description="This page is for administrators. If you think you should have access, ask an administrator."
+        actions={<NoAccessActions />}
       />
     </>
   );

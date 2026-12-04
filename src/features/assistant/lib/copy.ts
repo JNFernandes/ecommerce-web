@@ -121,7 +121,7 @@ export function reference(id: string): string {
 // Not found and read error (R12)
 export const NOT_FOUND_TITLE = 'Conversation not found';
 export const NOT_FOUND_BODY = 'It may have been removed. Start a new one to keep asking.';
-export const READ_ERROR = "We couldn't load this conversation.";
+export const READ_ERROR = "We couldn't load this conversation";
 export const READ_ERROR_BODY = 'Check your connection and try again.';
 export const LOADING_CONVERSATION = 'Loading the conversation';
 

@@ -51,7 +51,7 @@ export function StatTile({
         <dd>
           <Link
             to={href}
-            className="inline-flex min-h-11 items-center text-sm font-semibold text-spruce underline-offset-2 hover:underline"
+            className="inline-flex min-h-11 min-w-11 items-center text-sm font-semibold text-spruce underline-offset-2 hover:underline"
           >
             {linkLabel}
           </Link>

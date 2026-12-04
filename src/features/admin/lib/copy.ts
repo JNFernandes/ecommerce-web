@@ -10,6 +10,8 @@ export const NAV_OVERVIEW = 'Overview';
 export const NAV_ORDERS = 'Orders';
 export const NAV_AI_USAGE = 'AI usage';
 export const NO_ACCESS_TITLE = 'You do not have access';
+/** Page name of the no-access state in the document title ("No access | Parcel"). */
+export const NO_ACCESS_PAGE = 'No access';
 export const NO_ACCESS_DESCRIPTION =
   'This page is for administrators. If you think you should have access, ask an administrator.';
 
@@ -17,9 +19,8 @@ export const NO_ACCESS_DESCRIPTION =
 export const FAILURE_TITLE = "We couldn't load this page";
 export const FAILURE_UNAVAILABLE = 'The admin data is unavailable right now. Try again shortly.';
 export const FAILURE_OFFLINE = "We couldn't reach the shop. Check your connection and try again.";
-export const FAILURE_FAILED = 'Something went wrong loading this page.';
+export const FAILURE_FAILED = 'Something went wrong loading this page. Try again.';
 export const RANGE_REFUSED = "This date range can't be shown. Choose a range of 90 days or less.";
-export const RETRY = 'Retry';
 export const TRY_AGAIN = 'Try again';
 export const REFERENCE_LABEL = 'Reference:';
 export const COPY = 'Copy';
@@ -37,7 +38,7 @@ export const VIEW_AI_USAGE = 'View AI usage';
 export const OVERVIEW_NO_ORDERS = 'No orders yet. Orders placed by customers will appear here.';
 
 // All orders (`/admin/orders`)
-export const ORDERS_TITLE = 'All orders · Admin';
+export const ORDERS_TITLE = 'All orders';
 export const ORDERS_HEADING = 'All orders';
 export const ORDERS_INTRO = "Every customer's orders, newest first. This view is read-only.";
 export const STATUS_FILTER_LABEL = 'Filter by status';
@@ -67,7 +68,8 @@ export const SECTION_SUMMARY = 'Summary';
 export const SECTION_TIMELINE = 'Timeline';
 export const SECTION_ITEMS = 'Items';
 export const LOADING_ORDER = 'Loading this order';
-export const ORDER_NOT_FOUND_TITLE = 'Order not found · Admin';
+/** Page name of one order while it loads or fails ("Admin order | Parcel"). */
+export const ORDER_PAGE = 'Admin order';
 export const ORDER_NOT_FOUND = 'Order not found';
 export const ORDER_NOT_FOUND_DESCRIPTION = 'There is no order with this reference.';
 export const BACK_TO_ALL_ORDERS = 'Back to all orders';
@@ -83,7 +85,7 @@ export const COLUMN_SUBTOTAL = 'Subtotal';
 export const ITEMS_NOT_AVAILABLE = 'Items are not available';
 
 // AI usage (`/admin/ai-usage`)
-export const USAGE_TITLE = 'AI usage · Admin';
+export const USAGE_TITLE = 'AI usage';
 export const USAGE_HEADING = 'AI usage';
 export const USAGE_INTRO =
   'How much the assistant is used and what it costs. Costs are estimates in US dollars.';
@@ -136,7 +138,7 @@ export function orderTitle(shortId: string): string {
 
 /** "Order 2EF4C203 · Admin" (the order page's document title). */
 export function orderDocumentTitle(shortId: string): string {
-  return `${orderTitle(shortId)} · Admin`;
+  return `${ORDER_PAGE} ${shortId}`;
 }
 
 /** The usage empty state, with both dates already formatted for display. */

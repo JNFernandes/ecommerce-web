@@ -56,3 +56,22 @@ export function registerErrorCopy(error: unknown): string | null {
       return OUR_SIDE;
   }
 }
+
+/**
+ * The platform's request id to quote with a failure the person cannot fix themselves (the service
+ * failed or answered unexpectedly), or `undefined`. Wrong details, an existing account, a rate
+ * limit and a cancelled request show no reference: the message already says what to do (FR-020).
+ */
+export function authErrorReference(error: unknown): string | undefined {
+  if (!(error instanceof ApiError)) return undefined;
+  switch (error.messageKey) {
+    case 'aborted':
+    case 'unauthorized':
+    case 'badRequest':
+    case 'conflict':
+    case 'rateLimited':
+      return undefined;
+    default:
+      return error.requestId;
+  }
+}

@@ -62,7 +62,7 @@ describe('OrdersPage', () => {
   it('should_have_the_title_and_a_focusable_heading', async () => {
     use(myOrdersHandlers.mixed());
     renderPage();
-    expect(document.title).toBe('Your orders');
+    expect(document.title).toBe('Orders | Parcel');
     expect(screen.getByRole('heading', { level: 1, name: 'Your orders' })).toHaveAttribute(
       'tabindex',
       '-1',
@@ -161,7 +161,9 @@ describe('OrdersPage', () => {
       name: "We couldn't load your orders",
     });
     const error = heading.closest('section') as HTMLElement;
-    expect(error).toHaveTextContent("This account can't view orders");
+    expect(error).toHaveTextContent(
+      "This account can't view orders. Sign in with a customer account to see them.",
+    );
     expect(within(error).queryByRole('button')).not.toBeInTheDocument();
     await expectNoA11yViolations(container);
   });
@@ -258,6 +260,15 @@ describe('OrdersPage', () => {
     await screen.findAllByRole('link', { name: /^Order / });
     expect(panel()).toHaveClass('min-w-0');
     for (const link of rowLinks()) expect(link).toHaveClass('flex-wrap');
+  });
+
+  it('should_show_an_unknown_status_with_the_neutral_badge', async () => {
+    use(myOrdersHandlers.unknownStatus());
+    const { container } = renderPage();
+    const [link] = await screen.findAllByRole('link', { name: /^Order .*, Unknown,/ });
+    const badge = within(link as HTMLElement).getByText('Unknown');
+    expect(badge.querySelector('svg')).not.toBeNull();
+    await expectNoA11yViolations(container);
   });
 });
 

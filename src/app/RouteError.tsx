@@ -5,7 +5,8 @@ import { reportError } from '@/shared/lib/errorReport';
 import { logger } from '@/shared/lib/logger';
 import { buttonBase, BUTTON_VARIANTS } from '@/shared/ui/buttonStyles';
 import { ErrorState } from '@/shared/ui/ErrorState';
-import { NoAccessState } from '@/shared/ui/NoAccessState';
+import { NoAccessActions, NoAccessState } from '@/shared/ui/NoAccessState';
+import { PageTitle } from '@/shared/ui/PageTitle';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 /**
@@ -31,24 +32,25 @@ export function RouteError() {
   if (forbidden) {
     return (
       <>
-        <title>You do not have access</title>
+        <PageTitle page="No access" />
         <NoAccessState
           headingLevel={1}
           description="Your account can't open this page. If you think it should, ask an administrator."
+          actions={<NoAccessActions />}
         />
       </>
     );
   }
   return (
     <>
-      <title>Something went wrong</title>
+      <PageTitle page="Something went wrong" />
       <ErrorState
         title="This page couldn't be shown"
         description="Reload the page to try again. If it keeps happening, go back to the home page."
         onRetry={() => {
           window.location.reload();
         }}
-        retryLabel="Reload page"
+        retryLabel="Reload the page"
         requestId={requestId}
       />
       <p className="mt-4">

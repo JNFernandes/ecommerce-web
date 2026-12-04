@@ -9,6 +9,7 @@ import { resetAssistantConversation, useAssistantStore } from '@/shared/store/as
 import { expectNoA11yViolations } from '@/shared/test/axe';
 import {
   approvalId,
+  ASSISTANT_REQUEST_ID,
   approvalRequired,
   assistantOrderId,
   assistantUrls,
@@ -504,8 +505,9 @@ describe('AssistantPage (US5)', () => {
     store.nextRead(refusal(403, 'FORBIDDEN'));
     const { container } = renderPage();
     expect(
-      await screen.findByRole('heading', { name: "We couldn't load this conversation." }),
+      await screen.findByRole('heading', { name: "We couldn't load this conversation" }),
     ).toBeVisible();
+    expect(screen.getByText(ASSISTANT_REQUEST_ID)).toBeVisible();
     await expectNoA11yViolations(container);
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(

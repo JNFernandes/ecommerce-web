@@ -124,8 +124,11 @@ export function useCheckout(cart: CheckoutInput): UseCheckoutResult {
       useUiStore.getState().clearCheckoutNotice();
       void queryClient.invalidateQueries({ queryKey: ORDERS_QUERY_ROOT });
       // Empty the cart (keeping its owner) once the placed screen shows, so it never flashes empty.
+      // `replace`: the placed screen takes the cart's history entry, so Back never returns to the
+      // review of an order already sent (specs/008 research R5, finding in docs/ui-audit.md).
       void Promise.resolve(
         navigate(`/orders/placed/${encodeURIComponent(orderId)}`, {
+          replace: true,
           state: { justPlaced: true, currency },
         }),
       ).finally(() => {

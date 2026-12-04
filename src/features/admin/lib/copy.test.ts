@@ -28,7 +28,7 @@ describe('admin copy', () => {
 
   it('should_title_an_order_by_its_short_id', () => {
     expect(orderTitle('2EF4C203')).toBe('Order 2EF4C203');
-    expect(orderDocumentTitle('2EF4C203')).toBe('Order 2EF4C203 · Admin');
+    expect(orderDocumentTitle('2EF4C203')).toBe('Admin order 2EF4C203');
   });
 
   it('should_describe_an_empty_usage_range', () => {

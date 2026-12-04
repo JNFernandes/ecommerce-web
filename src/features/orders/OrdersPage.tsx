@@ -1,4 +1,5 @@
 import { ErrorState } from '@/shared/ui/ErrorState';
+import { PageTitle } from '@/shared/ui/PageTitle';
 import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { tabIdOf } from '@/shared/ui/tabIds';
 import { Tabs } from '@/shared/ui/Tabs';
@@ -28,7 +29,7 @@ export function OrdersPage() {
   const announcement = useStatusAnnouncements(list.rows);
   return (
     <section className="flex min-w-0 flex-col gap-6">
-      <title>Your orders</title>
+      <PageTitle page="Orders" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 tabIndex={-1} className="text-2xl font-semibold text-ink">
           Your orders
@@ -80,7 +81,7 @@ function PanelContent({
       return list.isForbidden ? (
         <ErrorState
           title="We couldn't load your orders"
-          description="This account can't view orders"
+          description="This account can't view orders. Sign in with a customer account to see them."
         />
       ) : (
         <ErrorState

@@ -3,12 +3,22 @@ import { focusManager, QueryClient } from '@tanstack/react-query';
 /**
  * Server state lives only in TanStack Query (ADR 0002). Retries are off here because
  * `shared/api` already retries safe reads with backoff and never retries mutations.
+ *
+ * `networkMode: 'always'` (specs/008 research R6): while the browser is offline a request fails
+ * at once with the normal error state instead of pausing. TanStack's default (`'online'`) would
+ * hold a mutation and send it on reconnect, so an order placed offline could be sent later
+ * without the person asking again (principle IV).
  */
 export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
-      queries: { staleTime: 30_000, retry: false, refetchOnWindowFocus: true },
-      mutations: { retry: false },
+      queries: {
+        staleTime: 30_000,
+        retry: false,
+        refetchOnWindowFocus: true,
+        networkMode: 'always',
+      },
+      mutations: { retry: false, networkMode: 'always' },
     },
   });
 }

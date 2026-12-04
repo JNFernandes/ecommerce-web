@@ -85,6 +85,10 @@ export function useAdminOrders(status: OrderStatusFilter | undefined): UseAdminO
     queryFn: ({ pageParam, signal }) => listAllOrders({ status, offset: pageParam }, { signal }),
     initialPageParam: 0,
     getNextPageParam: nextOffset,
+    // Fresh for 30 s and re-read on focus: other customers' orders change without a signal here.
+    // While a shown row is pending, the polling schedule decides instead (FR-062).
+    staleTime: 30_000,
+    refetchOnWindowFocus: polling.refetchOnWindowFocus,
     refetchInterval: polling.refetchInterval,
     refetchIntervalInBackground: false,
   });

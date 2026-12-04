@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './support/test';
 import { expectNoSeriousA11yViolations, expectNoSidewaysScroll } from './support/a11y';
 import { mockIdentity, signInWithForm } from './support/identity';
 import { mockInventory } from './support/inventory';

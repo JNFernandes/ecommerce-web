@@ -14,7 +14,7 @@ describe('AdminFailureState', () => {
   it.each([
     ['unavailable', 'The admin data is unavailable right now. Try again shortly.'],
     ['offline', "We couldn't reach the shop. Check your connection and try again."],
-    ['failed', 'Something went wrong loading this page.'],
+    ['failed', 'Something went wrong loading this page. Try again.'],
     ['rangeRefused', "This date range can't be shown. Choose a range of 90 days or less."],
   ] as const)('should_explain_the_%s_failure_in_plain_words', async (kind, body) => {
     const { container } = renderFailure({ kind });
@@ -29,7 +29,7 @@ describe('AdminFailureState', () => {
   it('should_call_retry', async () => {
     const user = userEvent.setup();
     const { onRetry } = renderFailure({ kind: 'failed' });
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 

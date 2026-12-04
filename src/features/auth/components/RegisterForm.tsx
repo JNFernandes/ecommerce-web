@@ -11,6 +11,8 @@ export interface RegisterFormProps {
   readonly isPending: boolean;
   /** The form-level message of the last failure, or `null`. */
   readonly errorCopy: string | null;
+  /** The request id to quote with the failure, when there is one. */
+  readonly errorReference?: string | undefined;
   /** The last failure was a `409`: offer "Sign in" in the message. */
   readonly accountMayExist: boolean;
   /** The "Sign in" links, carrying the current `returnTo` unchanged. */
@@ -18,6 +20,14 @@ export interface RegisterFormProps {
 }
 
 const LINK = 'font-semibold text-spruce underline';
+
+function Reference({ id }: { readonly id: string }) {
+  return (
+    <p>
+      Reference: <code className="font-sans select-all">{id}</code>
+    </p>
+  );
+}
 
 /**
  * The register form (contracts/ui.md, research R11). Validates on blur and on submit, never per
@@ -28,6 +38,7 @@ export function RegisterForm({
   onSubmit,
   isPending,
   errorCopy,
+  errorReference,
   accountMayExist,
   signInHref,
 }: RegisterFormProps) {
@@ -53,6 +64,7 @@ export function RegisterForm({
     >
       {showError ? (
         <Alert tone="danger" title={errorCopy} autoFocus>
+          {errorReference ? <Reference id={errorReference} /> : null}
           {accountMayExist ? (
             <>
               <p>

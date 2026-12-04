@@ -1,8 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './support/test';
 import { expectNoSeriousA11yViolations } from './support/a11y';
 import { mockAdminOrders, mockUsage } from './support/admin';
 import { ADMIN, CUSTOMER, mockIdentity, signInWithForm } from './support/identity';
 import { mockInventory } from './support/inventory';
+import { mockOrderReads } from './support/orders';
 
 /**
  * US-01 against the production build. Identity is mocked with `page.route` (see
@@ -11,9 +12,11 @@ import { mockInventory } from './support/inventory';
 
 const SESSION_ENDED = 'Your session ended. Sign in to continue.';
 
-// The Shop is the home page: every flow that lands on `/` reads the catalog.
+// The Shop is the home page: every flow that lands on `/` reads the catalog. Several flows return
+// to `/orders`, which reads the customer's orders.
 test.beforeEach(async ({ page }) => {
   await mockInventory(page);
+  await mockOrderReads(page);
 });
 
 test('should_sign_in_from_a_deep_link_and_land_on_the_exact_return_path', async ({ page }) => {
@@ -60,7 +63,7 @@ test('should_tell_a_customer_they_have_no_access_to_admin', async ({ page }) => 
   await expect(
     page.getByRole('heading', { level: 1, name: 'You do not have access' }),
   ).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Go to the home page' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Go to the shop' })).toBeVisible();
   await expectNoSeriousA11yViolations(page);
 });
 

@@ -16,6 +16,43 @@ export interface RouteOptions {
    * bundles contain neither the route nor its chunk.
    */
   readonly loadStyleguide?: (() => Promise<ComponentType>) | undefined;
+  /**
+   * Loads the demo guide. Pass it only when `VITE_DEMO_MODE === 'true'`, so other builds contain
+   * neither the route nor its chunk and `/demo` is the 404 page (specs/008 research R9).
+   */
+  readonly loadDemo?: (() => Promise<ComponentType>) | undefined;
+}
+
+type LazyLoad = () => Promise<object>;
+
+/**
+ * A route chunk that fails to load (offline, or a newer deploy removed it) must still show the
+ * route's own error state. React Router records a rejected `lazy` but renders nothing for that
+ * route, which left the page blank (docs/ui-audit.md F-14). A failed load therefore resolves to a
+ * component that throws the load error, so the route's `RouteError` shows it inside the layout.
+ */
+function settle(lazy: LazyLoad): LazyLoad {
+  return async () => {
+    try {
+      return await lazy();
+    } catch (error) {
+      return {
+        Component: function FailedToLoad(): never {
+          throw error;
+        },
+      };
+    }
+  };
+}
+
+/** `routes` with every function `lazy` settled (see `settle`). */
+function settleLazyRoutes(routes: RouteObject[]): RouteObject[] {
+  return routes.map((route) => {
+    const settled = typeof route.lazy === 'function' ? { lazy: settle(route.lazy) } : {};
+    if (route.index) return { ...route, ...settled };
+    const children = route.children ? { children: settleLazyRoutes(route.children) } : {};
+    return { ...route, ...settled, ...children };
+  });
 }
 
 /**
@@ -23,7 +60,7 @@ export interface RouteOptions {
  * boundary (principles IV and IX). Guards are layout routes: `GuestOnly` around sign-in and
  * register, `RequireSession` around the signed-in pages, and `RequireRole` around admin.
  */
-export function buildRoutes({ loadStyleguide }: RouteOptions = {}): RouteObject[] {
+export function buildRoutes({ loadStyleguide, loadDemo }: RouteOptions = {}): RouteObject[] {
   // Where sign-in lands: a safe path that this very table can show (unknown paths → `/`).
   const resolve = (candidate: string | null): string => resolveReturnPath(candidate, routes);
   const children: RouteObject[] = [
@@ -171,12 +208,24 @@ export function buildRoutes({ loadStyleguide }: RouteOptions = {}): RouteObject[
       lazy: async () => ({ Component: await loadStyleguide() }),
     });
   }
-  const routes: RouteObject[] = [
+  if (loadDemo) {
+    // Public: outside `RequireSession`, the same for everyone. No link to it in the shell.
+    children.push({
+      path: 'demo',
+      ErrorBoundary: RouteError,
+      lazy: async () => ({ Component: await loadDemo() }),
+    });
+  }
+  const routes: RouteObject[] = settleLazyRoutes([
     { path: '/', Component: AppLayout, ErrorBoundary: RouteError, children },
-  ];
+  ]);
   return routes;
 }
 
 /** Loader of the styleguide chunk; referenced only behind `import.meta.env.DEV`. */
 export const styleguideLoader = async (): Promise<ComponentType> =>
   (await import('./styleguide/StyleguidePage')).StyleguidePage;
+
+/** Loader of the demo guide chunk; referenced only behind `VITE_DEMO_MODE === 'true'`. */
+export const demoLoader = async (): Promise<ComponentType> =>
+  (await import('@/features/demo/pages')).DemoPage;

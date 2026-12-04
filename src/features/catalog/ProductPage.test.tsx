@@ -61,7 +61,7 @@ describe('ProductPage', () => {
     expect(screen.getByText('SKU SKU-004')).toBeInTheDocument();
     expect(screen.getByText('Only 5 left')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(document.title).toBe('27-inch Monitor');
+    expect(document.title).toBe('27-inch Monitor | Parcel');
     expect(screen.getByText('€229.00')).toBeInTheDocument();
     await expectNoA11yViolations(container);
   });
@@ -173,7 +173,7 @@ describe('ProductPage', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/SKU-999/)).not.toBeInTheDocument();
-    expect(document.title).toBe('Product not found');
+    expect(document.title).toBe('Product | Parcel');
     expect(screen.getByRole('link', { name: 'Back to shop' })).toHaveAttribute('href', '/');
     await expectNoA11yViolations(container);
   });
@@ -206,7 +206,7 @@ describe('ProductPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Product' })).toBeVisible();
     expect(screen.getByText('req-fake-1')).toBeInTheDocument();
-    expect(document.title).toBe('Product');
+    expect(document.title).toBe('Product | Parcel');
     await expectNoA11yViolations(container);
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(
