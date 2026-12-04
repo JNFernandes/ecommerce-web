@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { ErrorState } from '@/shared/ui/ErrorState';
+import { PageTitle } from '@/shared/ui/PageTitle';
 import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import type { ApprovalHandlers } from './components/AssistantMessage';
 import { AssistantFailureAlert } from './components/AssistantFailureAlert';
@@ -44,7 +45,7 @@ export function AssistantPage() {
 
   return (
     <section className="flex min-w-0 flex-col gap-6">
-      <title>{PAGE_TITLE}</title>
+      <PageTitle page={PAGE_TITLE} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 tabIndex={-1} className="text-2xl font-semibold text-ink">
           {PAGE_TITLE}
@@ -112,6 +113,7 @@ function Conversation({
           title={READ_ERROR}
           description={READ_ERROR_BODY}
           onRetry={chat.reloadConversation}
+          requestId={chat.readErrorRequestId}
           retryLabel={TRY_AGAIN}
         />
       );

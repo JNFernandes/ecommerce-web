@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './support/test';
 import {
   ADMIN_ORDERS,
   adminChunkFiles,
@@ -8,12 +8,18 @@ import {
 } from './support/admin';
 import { expectNoSeriousA11yViolations, expectNoSidewaysScroll } from './support/a11y';
 import { ADMIN, CUSTOMER, mockIdentity, signInWithForm } from './support/identity';
+import { mockInventory } from './support/inventory';
 
 /**
  * US-07 Admin area (specs/007-admin-area research R16): the "admin sign-in" critical flow over
  * mocked services. An administrator reaches every order and the assistant's usage; a customer
  * reaches neither, and never even loads the admin code.
  */
+
+// Signing in lands on the Shop, which reads the catalog.
+test.beforeEach(async ({ page }) => {
+  await mockInventory(page);
+});
 
 const adminNav = (page: Page) => page.getByRole('navigation', { name: 'Admin' });
 const orderRows = (page: Page) =>

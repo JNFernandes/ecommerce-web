@@ -5,7 +5,9 @@
       "startServerReadyPattern": "Local",
       "url": [
         "http://localhost:4173/",
-        "http://localhost:4173/sign-in",
+        "http://localhost:4173/cart",
+        "http://localhost:4173/orders",
+        "http://localhost:4173/assistant",
         "http://localhost:4173/products/SKU-001"
       ],
       "numberOfRuns": 3,

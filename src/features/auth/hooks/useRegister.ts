@@ -6,7 +6,7 @@ import { ApiError } from '@/shared/api/errors';
 import { signInUrl } from '@/shared/api/unauthorized';
 import { useUiStore } from '@/shared/store/ui';
 import { authKeys } from '../authKeys';
-import { registerErrorCopy } from '../authErrors';
+import { authErrorReference, registerErrorCopy } from '../authErrors';
 import type { RegisterValues } from '../schemas';
 
 export interface UseRegister {
@@ -15,6 +15,8 @@ export interface UseRegister {
   readonly isPending: boolean;
   /** The form-level message for the last failure, or `null`. */
   readonly errorCopy: string | null;
+  /** The request id to quote with the last failure, when the platform sent one. */
+  readonly errorReference: string | undefined;
   /** The last failure was a `409`: the form offers "Sign in" instead. */
   readonly accountMayExist: boolean;
 }
@@ -80,6 +82,7 @@ export function useRegister(destination: string, returnTo: string | null): UseRe
     submit,
     isPending,
     errorCopy: registerErrorCopy(shown),
+    errorReference: authErrorReference(shown),
     accountMayExist: shown instanceof ApiError && shown.messageKey === 'conflict',
   };
 }

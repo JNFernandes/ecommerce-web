@@ -1,6 +1,6 @@
 import { focusManager } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { setupFocusEvents } from './queryClient';
+import { createQueryClient, setupFocusEvents } from './queryClient';
 
 function setVisibility(state: DocumentVisibilityState) {
   Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
@@ -51,5 +51,17 @@ describe('setupFocusEvents', () => {
     window.dispatchEvent(new Event('focus'));
     expect(listener).not.toHaveBeenCalled();
     unsubscribe();
+  });
+});
+
+describe('createQueryClient', () => {
+  it('should_run_queries_and_mutations_even_while_offline', () => {
+    const defaults = createQueryClient().getDefaultOptions();
+    expect(defaults.queries?.networkMode).toBe('always');
+    expect(defaults.mutations?.networkMode).toBe('always');
+  });
+
+  it('should_never_retry_a_mutation', () => {
+    expect(createQueryClient().getDefaultOptions().mutations?.retry).toBe(false);
   });
 });

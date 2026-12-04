@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, type ApiMessageKey } from '@/shared/api/errors';
-import { registerErrorCopy, signInErrorCopy } from './authErrors';
+import { authErrorReference, registerErrorCopy, signInErrorCopy } from './authErrors';
 
 const CREDENTIALS = "That email and password don't match. Check them and try again.";
 const UNREACHABLE = "We couldn't reach the service. Check your connection and try again.";
@@ -63,5 +63,29 @@ describe('registerErrorCopy', () => {
 
   it('should_use_the_generic_copy_for_an_unexpected_error', () => {
     expect(registerErrorCopy(new Error('boom'))).toBe(OUR_SIDE);
+  });
+});
+
+describe('authErrorReference', () => {
+  const withId = (messageKey: ApiMessageKey) =>
+    new ApiError({ status: 500, code: 'HTTP_500', messageKey, requestId: 'req-fake-1' });
+
+  it.each<ApiMessageKey>(['server', 'unavailable', 'invalidResponse', 'forbidden'])(
+    'should_quote_the_reference_of_%s',
+    (key) => {
+      expect(authErrorReference(withId(key))).toBe('req-fake-1');
+    },
+  );
+
+  it.each<ApiMessageKey>(['aborted', 'unauthorized', 'badRequest', 'conflict', 'rateLimited'])(
+    'should_not_quote_a_reference_for_%s',
+    (key) => {
+      expect(authErrorReference(withId(key))).toBeUndefined();
+    },
+  );
+
+  it('should_have_no_reference_without_an_api_error', () => {
+    expect(authErrorReference(new Error('fake'))).toBeUndefined();
+    expect(authErrorReference(null)).toBeUndefined();
   });
 });

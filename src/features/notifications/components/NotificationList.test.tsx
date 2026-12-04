@@ -79,7 +79,7 @@ describe('NotificationList', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.getByRole('alert')).toHaveTextContent("We couldn't load more notifications.");
     expect(screen.getByText('req-fake-notifications-1')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(props.onRetryMore).toHaveBeenCalledOnce();
     await expectNoA11yViolations(container);
   });

@@ -39,7 +39,7 @@ export interface UseCartResult {
   readonly lines: readonly CartLineView[];
   /** True while at least one line's stock read has not settled this visit. */
   readonly checking: boolean;
-  /** Set when at least one stock read failed: the page shows one alert with Retry. */
+  /** Set when at least one stock read failed: the page shows one alert with Try again. */
   readonly stockError: { readonly requestId: string | undefined } | null;
   /** Changes made by the stock check this visit, each dismissible. */
   readonly notices: readonly CartNotice[];

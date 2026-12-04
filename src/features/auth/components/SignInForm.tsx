@@ -12,10 +12,20 @@ export interface SignInFormProps {
   readonly isPending: boolean;
   /** The form-level message of the last failure, or `null`. */
   readonly errorCopy: string | null;
+  /** The request id to quote with the failure, when there is one. */
+  readonly errorReference?: string | undefined;
   /** The "Create an account" link, carrying the current `returnTo` unchanged. */
   readonly registerHref: string;
   /** Pre-fills the email (after registering, when the automatic sign-in failed). */
   readonly defaultEmail?: string;
+}
+
+function Reference({ id }: { readonly id: string }) {
+  return (
+    <p>
+      Reference: <code className="font-sans select-all">{id}</code>
+    </p>
+  );
 }
 
 /**
@@ -27,6 +37,7 @@ export function SignInForm({
   onSubmit,
   isPending,
   errorCopy,
+  errorReference,
   registerHref,
   defaultEmail = '',
 }: SignInFormProps) {
@@ -55,7 +66,11 @@ export function SignInForm({
       onSubmit={(event) => void handleSubmit(onSubmit)(event)}
       className="flex flex-col gap-5"
     >
-      {showError ? <Alert tone="danger" title={errorCopy} autoFocus /> : null}
+      {showError ? (
+        <Alert tone="danger" title={errorCopy} autoFocus>
+          {errorReference ? <Reference id={errorReference} /> : null}
+        </Alert>
+      ) : null}
       <TextField
         label="Email"
         type="email"

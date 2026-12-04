@@ -21,3 +21,7 @@ and the notification detail) and `RefundIcon`, and changed `AppHeader` (the noti
 US-07 added `TableScroll` (a named, focusable region in which a wide table scrolls), `StatTile`
 (a labelled figure in a `<dl>`, with a "not available" form) and `BarChart` (horizontal SVG bars
 without a library, always with a text or table equivalent).
+
+US-08 added `PageTitle`, a non-visual primitive: it sets the document title to "{page} | Parcel"
+and is the only `<title>` allowed (lint-enforced). It has no styleguide entry. It also added `OfflineBanner` (the persistent polite strip shown under the header while the
+browser is offline) and the `actions` slot of `NoAccessState`.

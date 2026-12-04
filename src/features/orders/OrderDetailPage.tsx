@@ -8,6 +8,7 @@ import { Button } from '@/shared/ui/Button';
 import { ErrorState } from '@/shared/ui/ErrorState';
 import { ChevronLeftIcon } from '@/shared/ui/icons';
 import { OrderRail } from '@/shared/ui/OrderRail';
+import { PageTitle } from '@/shared/ui/PageTitle';
 import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { StatusBadge } from '@/shared/ui/StatusBadge';
 import { UpdatingIndicator } from '@/shared/ui/UpdatingIndicator';
@@ -120,7 +121,7 @@ function DetailContent({
           <Heading title={`Order ${short}`} />
           <ErrorState
             title="We couldn't load this order"
-            description="This account can't view orders"
+            description="This account can't view orders. Sign in with a customer account to see them."
           />
         </>
       );
@@ -141,10 +142,19 @@ function DetailContent({
   }
 }
 
-function Heading({ title, children }: { readonly title: string; readonly children?: ReactNode }) {
+function Heading({
+  title,
+  page = 'Order',
+  children,
+}: {
+  readonly title: string;
+  /** The page name for the document title: "Order" until the order is loaded. */
+  readonly page?: string;
+  readonly children?: ReactNode;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <title>{title}</title>
+      <PageTitle page={page} />
       <h1 tabIndex={-1} className={headingClasses}>
         {title}
       </h1>
@@ -174,7 +184,10 @@ function OrderView({
   const { labelOf } = useProductNames(order.items?.map((item) => item.productId) ?? []);
   return (
     <>
-      <Heading title={`Order ${shortOrderId(order.orderId)}`}>
+      <Heading
+        title={`Order ${shortOrderId(order.orderId)}`}
+        page={`Order ${shortOrderId(order.orderId)}`}
+      >
         <StatusBadge status={order.status} />
         {view.isPolling ? <UpdatingIndicator /> : null}
       </Heading>

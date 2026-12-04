@@ -39,6 +39,9 @@ export function useUsageSummary(query: UsageQuery): UseUsageSummaryResult {
   const result = useQuery({
     queryKey: adminKeys.usage(query),
     queryFn: ({ signal }) => getUsageSummary(query, { signal }),
+    // Usage totals for a chosen range: fresh for 30 s and re-read on focus, never polled.
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
     placeholderData: (previous, previousQuery) =>
       previousQuery?.state.status === 'success' ? previous : undefined,
   });

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 import { signIn } from '@/shared/api/auth';
 import { useUiStore } from '@/shared/store/ui';
 import { authKeys } from '../authKeys';
-import { signInErrorCopy } from '../authErrors';
+import { authErrorReference, signInErrorCopy } from '../authErrors';
 import type { SignInValues } from '../schemas';
 
 export interface UseSignIn {
@@ -13,6 +13,8 @@ export interface UseSignIn {
   readonly isPending: boolean;
   /** The form-level message for the last failure, or `null`. */
   readonly errorCopy: string | null;
+  /** The request id to quote with the last failure, when the platform sent one. */
+  readonly errorReference: string | undefined;
 }
 
 /**
@@ -58,5 +60,10 @@ export function useSignIn(destination: string): UseSignIn {
     [mutate],
   );
 
-  return { submit, isPending, errorCopy: signInErrorCopy(error) };
+  return {
+    submit,
+    isPending,
+    errorCopy: signInErrorCopy(error),
+    errorReference: authErrorReference(error),
+  };
 }

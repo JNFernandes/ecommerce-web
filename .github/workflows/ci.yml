@@ -1,10 +1,14 @@
-# Quality gate for ecommerce-web (constitution XIV):
-#   quality     npm ci, npm run check (lint, format:check, typecheck, test:coverage with the 80% gate,
-#               build with the bundle budgets), npm audit at high severity
-#   lighthouse  Lighthouse CI on the production build: performance >= 90, accessibility >= 95,
-#               CLS <= 0.1 (principle IX)
-#   actionlint  the workflows themselves are valid
-#   e2e         Playwright smoke with axe; non-blocking until stories add critical flows
+# Quality gate for ecommerce-web (constitution XIV, specs/008 contracts/quality-ci.md § Jobs):
+#   quality     Quality gate: npm ci, npm run check (lint, format:check, typecheck, test:coverage
+#               with the 80% gate, build with the bundle budgets, the bundle table in the job
+#               summary, no demo guide and no fixture password in the bundle), npm audit at high
+#   lighthouse  Lighthouse CI on five signed-out URLs of the production build: performance >= 90,
+#               accessibility >= 95, CLS <= 0.1 (median of 3)
+#   e2e         End-to-end (Playwright): the default and demo-mode builds, every service mocked
+#   a11y        Accessibility sweep: every route for axe, sideways scroll, 44 px targets, reduced
+#               motion and titles
+#   actionlint  Workflow lint: the workflows themselves are valid
+# All five are meant to be required checks on main (a branch-protection setting).
 name: CI
 
 on:
@@ -75,10 +79,9 @@ jobs:
           -color
 
   e2e:
-    name: Playwright smoke (non-blocking until stories exist)
+    name: End-to-end (Playwright)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    continue-on-error: true
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -89,10 +92,32 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
+      - run: npx playwright test --project=e2e --project=demo
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  a11y:
+    name: Accessibility sweep
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=sweep
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: accessibility-sweep-report
           path: playwright-report/
           retention-days: 7

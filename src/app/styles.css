@@ -5,6 +5,26 @@
 @import '@fontsource/schibsted-grotesk/latin-700.css';
 
 /*
+ * Metric-matched fallback (US-08 FR-061): text drawn in local Arial before the web font loads takes
+ * the same space as Schibsted Grotesk, so the swap does not shift the layout.
+ * Derived from schibsted-grotesk-latin-400-normal (hhea, unitsPerEm 2048: ascender 2000,
+ * descender -528, lineGap 0) and the measured advance width of a mixed sample (letters, digits,
+ * punctuation) at 100 px: Schibsted Grotesk 5236.7 px / Arial 5041.4 px = 1.0387.
+ *   size-adjust      = 1.0387                   -> 103.87%
+ *   ascent-override  = 2000 / 2048 / 1.0387     -> 94.02%
+ *   descent-override = 528 / 2048 / 1.0387      -> 24.82%
+ *   line-gap-override = 0                        -> 0%
+ */
+@font-face {
+  font-family: 'Schibsted Grotesk Fallback';
+  src: local('Arial');
+  size-adjust: 103.87%;
+  ascent-override: 94.02%;
+  descent-override: 24.82%;
+  line-gap-override: 0%;
+}
+
+/*
  * Design tokens (constitution principle VI, ADR 0003, docs/design-system.md).
  * Tailwind's default palette and radii are removed so only these tokens exist as utilities;
  * each token is also a CSS variable (--color-bone, ...) so a theme can be added later without
@@ -30,7 +50,8 @@
   --color-current: currentColor;
 
   --font-*: initial;
-  --font-sans: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    'Schibsted Grotesk', 'Schibsted Grotesk Fallback', ui-sans-serif, system-ui, sans-serif;
 
   --radius-*: initial;
   --radius-image: 6px;
@@ -69,7 +90,12 @@
     *::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      /*
+       * 0s, not 0.01ms: with the default `transition-property: all`, a non-zero duration here
+       * created a transition on every style change (e.g. a nav link turning active). Nothing
+       * listens for `transitionend` (US-08 sweep, docs/ui-audit.md F-19).
+       */
+      transition-duration: 0s !important;
       scroll-behavior: auto !important;
     }
   }

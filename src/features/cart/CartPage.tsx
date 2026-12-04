@@ -4,6 +4,7 @@ import type { CheckoutInput } from '@/shared/lib/cart';
 import { useDelayedFlag } from '@/shared/lib/useDelayedFlag';
 import { Alert } from '@/shared/ui/Alert';
 import { Button } from '@/shared/ui/Button';
+import { PageTitle } from '@/shared/ui/PageTitle';
 import { CartEmpty } from './components/CartEmpty';
 import { CartLineItem } from './components/CartLineItem';
 import { CartNotices } from './components/CartNotices';
@@ -20,7 +21,7 @@ export interface CartPageProps {
 
 /**
  * `/cart` (contracts/ui.md): the lines straight from the in-memory cart, re-checked against the
- * catalog (badges, prices, notices, "Checking availability…" after 300 ms, one alert with Retry
+ * catalog (badges, prices, notices, "Checking availability…" after 300 ms, one alert with Try again
  * when a check failed), quantity changes, removal and notices announced in one polite live
  * region, predictable focus after Remove (research R15), the empty state, and the "Order summary"
  * section: the review list, the estimated subtotal and the checkout slot. From `lg` the lines take
@@ -44,7 +45,7 @@ export function CartPage({ renderCheckout }: CartPageProps) {
 
   return (
     <section className="flex flex-col gap-6">
-      <title>Your cart</title>
+      <PageTitle page="Cart" />
       <h1 tabIndex={-1} className="text-2xl font-semibold text-ink">
         Your cart
       </h1>
@@ -66,7 +67,7 @@ export function CartPage({ renderCheckout }: CartPageProps) {
                     </p>
                   ) : null}
                   <Button variant="outline" onClick={cart.retryStock}>
-                    Retry
+                    Try again
                   </Button>
                 </div>
               </Alert>

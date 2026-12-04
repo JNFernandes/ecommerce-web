@@ -22,7 +22,7 @@ export interface OverviewCardProps {
 }
 
 const LINK_CLASSES =
-  'inline-flex min-h-11 items-center self-start text-sm font-semibold text-spruce underline-offset-2 hover:underline';
+  'inline-flex min-h-11 min-w-11 items-center self-start text-sm font-semibold text-spruce underline-offset-2 hover:underline';
 
 /**
  * One Overview card (contracts/ui.md "Overview"): an `h2`, its own loading, empty, error and

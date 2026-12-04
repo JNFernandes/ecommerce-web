@@ -92,6 +92,7 @@ describe('AppLayout', () => {
       name: 'Account menu for Ada Lovelace, initials AL',
     });
     expect(avatar).toHaveTextContent('AL');
+    expect(screen.getByRole('link', { name: 'Parcel' })).toHaveAttribute('href', '/');
     expect(navLinks()).toEqual(['Shop', 'Orders']);
     expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Notifications' })).toBeInTheDocument();
@@ -456,5 +457,36 @@ describe('AppLayout', () => {
     expect(bell).toHaveAttribute('href', '/notifications');
     expect(screen.getByRole('link', { name: 'Ask assistant' })).toBeVisible();
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  });
+});
+
+describe('AppLayout offline banner', () => {
+  function setOnline(online: boolean) {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
+    act(() => {
+      window.dispatchEvent(new Event(online ? 'online' : 'offline'));
+    });
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should_show_the_banner_between_header_and_main_while_offline', async () => {
+    renderShell();
+    await screen.findByRole('heading', { level: 1 });
+    const message = 'You are offline. Changes will not be sent.';
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+
+    setOnline(false);
+    const banner = screen.getByText(message).closest('[role="status"]') as HTMLElement;
+    const header = screen.getByRole('banner');
+    const main = screen.getByRole('main');
+    expect(header.compareDocumentPosition(banner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(banner.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(main).not.toContainElement(banner);
+
+    setOnline(true);
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
   });
 });

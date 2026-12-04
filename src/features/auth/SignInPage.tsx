@@ -3,6 +3,7 @@ import { REGISTER_PATH } from '@/shared/api/unauthorized';
 import { safeReturnPath } from '@/shared/lib/returnPath';
 import type { SignInNotice } from '@/shared/store/ui';
 import { Alert } from '@/shared/ui/Alert';
+import { PageTitle } from '@/shared/ui/PageTitle';
 import { SignInForm } from './components/SignInForm';
 import { useSignIn } from './hooks/useSignIn';
 import { useSignInNotice } from './hooks/useSignInNotice';
@@ -28,13 +29,13 @@ export function SignInPage({ resolveReturnPath = safeReturnPath }: SignInPagePro
   const [params] = useSearchParams();
   const notice = useSignInNotice();
   const returnTo = params.get('returnTo');
-  const { submit, isPending, errorCopy } = useSignIn(resolveReturnPath(returnTo));
+  const { submit, isPending, errorCopy, errorReference } = useSignIn(resolveReturnPath(returnTo));
   const registerHref =
     returnTo === null ? REGISTER_PATH : `${REGISTER_PATH}?returnTo=${encodeURIComponent(returnTo)}`;
 
   return (
     <section className="mx-auto flex w-full max-w-md flex-col gap-6">
-      <title>Sign in</title>
+      <PageTitle page="Sign in" />
       <h1 tabIndex={-1} className="text-2xl font-semibold text-ink">
         Sign in
       </h1>
@@ -43,6 +44,7 @@ export function SignInPage({ resolveReturnPath = safeReturnPath }: SignInPagePro
         onSubmit={submit}
         isPending={isPending}
         errorCopy={errorCopy}
+        errorReference={errorReference}
         registerHref={registerHref}
         defaultEmail={notice?.kind === 'accountReady' ? notice.email : ''}
       />

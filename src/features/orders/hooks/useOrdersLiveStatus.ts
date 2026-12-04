@@ -70,6 +70,7 @@ export function useOrdersLiveStatus(rows: readonly OrderSummary[]): UseOrdersLiv
     staleTime: 0,
     refetchInterval: polling.refetchInterval,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: polling.refetchOnWindowFocus,
   });
 
   const { refetch } = query;

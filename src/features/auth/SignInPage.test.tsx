@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
@@ -10,6 +10,7 @@ import { useUiStore } from '@/shared/store/ui';
 import { expectNoA11yViolations } from '@/shared/test/axe';
 import {
   customerProfileFixture,
+  IDENTITY_REQUEST_ID,
   identityError,
   identityHandlers,
   identityUrls,
@@ -97,7 +98,7 @@ describe('SignInPage', () => {
   it('should_render_the_sign_in_form_with_title_and_heading', async () => {
     const { container } = renderSignIn();
     expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
-    expect(document.title).toBe('Sign in');
+    expect(document.title).toBe('Sign in | Parcel');
     const { email, password } = fields();
     expect(email).toHaveAttribute('type', 'email');
     expect(email).toHaveAttribute('autocomplete', 'email');
@@ -166,6 +167,21 @@ describe('SignInPage', () => {
     await fillAndSubmit(user);
     expect(await screen.findByRole('alert')).toHaveTextContent(copy);
     expect(fields().submit).toBeEnabled();
+  });
+
+  it('should_quote_the_reference_of_a_service_failure_but_not_of_wrong_details', async () => {
+    server.use(identityError('login', 500));
+    const { user } = renderSignIn();
+    await fillAndSubmit(user);
+    expect(await screen.findByRole('alert')).toHaveTextContent(`Reference: ${IDENTITY_REQUEST_ID}`);
+    server.use(identityError('login', 401));
+    // The email is kept after a failure; only the password is typed again.
+    await user.type(fields().password, PASSWORD);
+    await user.click(fields().submit);
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(CREDENTIALS);
+    });
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Reference');
   });
 
   it('should_send_nothing_and_focus_the_first_invalid_field_when_empty', async () => {

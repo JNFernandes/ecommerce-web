@@ -1,3 +1,4 @@
+import { PageTitle } from '@/shared/ui/PageTitle';
 import { OverviewAssistantCard } from './components/OverviewAssistantCard';
 import { OverviewGuardrailsCard } from './components/OverviewGuardrailsCard';
 import { OverviewOrdersCard } from './components/OverviewOrdersCard';
@@ -13,7 +14,7 @@ export function AdminOverviewPage() {
   const { orders, usage } = useAdminOverview();
   return (
     <section className="flex min-w-0 flex-col gap-6">
-      <title>{OVERVIEW_TITLE}</title>
+      <PageTitle page={OVERVIEW_TITLE} />
       <h1 tabIndex={-1} className="text-2xl font-semibold text-ink">
         {OVERVIEW_HEADING}
       </h1>

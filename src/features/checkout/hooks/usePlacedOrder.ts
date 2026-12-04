@@ -80,6 +80,7 @@ export function usePlacedOrder(orderId: string): UsePlacedOrderResult {
     staleTime: 0,
     refetchInterval: polling.refetchInterval,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: polling.refetchOnWindowFocus,
   });
 
   // Follow the status as derived state (adjusted while rendering, React's documented pattern).

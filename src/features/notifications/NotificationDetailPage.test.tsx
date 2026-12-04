@@ -77,7 +77,7 @@ describe('NotificationDetailPage', () => {
     const { container } = renderDetail(item.id);
     const heading = await screen.findByRole('heading', { level: 1, name: 'Order confirmed' });
     expect(heading).toHaveAttribute('tabindex', '-1');
-    expect(document.title).toBe('Order confirmed');
+    expect(document.title).toBe('Order confirmed | Parcel');
     expect(heading.querySelector('svg')).not.toBeNull();
     const time = screen.getByText(formatDateTime(item.createdAt));
     expect(time.tagName).toBe('TIME');
@@ -135,7 +135,7 @@ describe('NotificationDetailPage', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Notification not found' }),
     ).toBeInTheDocument();
-    expect(document.title).toBe('Notification not found');
+    expect(document.title).toBe('Notification | Parcel');
     expect(screen.getByText('It may have been removed, or the link is wrong.')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Back to notifications' })).toHaveAttribute(
       'href',
@@ -151,7 +151,9 @@ describe('NotificationDetailPage', () => {
     expect(
       await screen.findByRole('heading', { name: "You don't have access to notifications." }),
     ).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to the shop' })).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('button', { name: 'Go back' })).not.toBeInTheDocument();
   });
 
   it('should_show_the_error_with_its_reference_and_recover_on_retry', async () => {
@@ -159,12 +161,12 @@ describe('NotificationDetailPage', () => {
     serveDetail(notificationDetailHandlers.failure(500));
     const { container } = renderDetail(item.id);
     expect(
-      await screen.findByRole('heading', { name: "We couldn't load this notification." }),
+      await screen.findByRole('heading', { name: "We couldn't load this notification" }),
     ).toBeVisible();
     expect(screen.getByText(NOTIFICATIONS_REQUEST_ID)).toBeInTheDocument();
     await expectNoA11yViolations(container);
     serveDetail(notificationDetailHandlers.one([item]));
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Order confirmed' }),
     ).toBeInTheDocument();

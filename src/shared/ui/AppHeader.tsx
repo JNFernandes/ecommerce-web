@@ -116,7 +116,10 @@ export function AppHeader({
   return (
     <header className="border-b border-line bg-paper">
       <div className="mx-auto flex max-w-page flex-wrap items-center gap-x-6 gap-y-2 px-6 py-2">
-        <Link to="/" className="rounded-control text-xl font-bold tracking-tight text-ink">
+        <Link
+          to="/"
+          className="inline-flex min-h-11 items-center rounded-control text-xl font-bold tracking-tight text-ink"
+        >
           {brand}
         </Link>
         <nav aria-label={navLabel} className="order-last w-full sm:order-none sm:w-auto sm:flex-1">

@@ -1,6 +1,7 @@
 import { USAGE_GROUPINGS } from '@/shared/api/services/aiUsage';
 import { EmptyState } from '@/shared/ui/EmptyState';
-import { NoAccessState } from '@/shared/ui/NoAccessState';
+import { NoAccessActions, NoAccessState } from '@/shared/ui/NoAccessState';
+import { PageTitle } from '@/shared/ui/PageTitle';
 import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { tabIdOf } from '@/shared/ui/tabIds';
 import { Tabs } from '@/shared/ui/Tabs';
@@ -17,6 +18,7 @@ import {
   GROUPING_WORDS,
   LOADING_USAGE,
   NO_ACCESS_DESCRIPTION,
+  NO_ACCESS_PAGE,
   NO_ACCESS_TITLE,
   USAGE_EMPTY_TITLE,
   USAGE_HEADING,
@@ -47,11 +49,12 @@ export function AdminUsagePage() {
   if (usage.state === 'forbidden') {
     return (
       <>
-        <title>{NO_ACCESS_TITLE}</title>
+        <PageTitle page={NO_ACCESS_PAGE} />
         <NoAccessState
           headingLevel={1}
           title={NO_ACCESS_TITLE}
           description={NO_ACCESS_DESCRIPTION}
+          actions={<NoAccessActions />}
         />
       </>
     );
@@ -59,7 +62,7 @@ export function AdminUsagePage() {
 
   return (
     <section className="flex min-w-0 flex-col gap-6">
-      <title>{USAGE_TITLE}</title>
+      <PageTitle page={USAGE_TITLE} />
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 tabIndex={-1} className="text-2xl font-semibold text-ink">

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BRAND } from '@/shared/lib/brand';
 import { clearCart, useCartCount } from '@/shared/store/cart';
 import { useUiStore } from '@/shared/store/ui';
 import { expectNoA11yViolations } from '@/shared/test/axe';
@@ -29,7 +30,7 @@ function ShopWithLayout() {
   return (
     <>
       <AppHeader
-        brand="Shop"
+        brand={BRAND}
         nav={[{ to: '/', label: 'Shop' }]}
         signInHref="/sign-in"
         cart={{ href: '/cart', count }}
@@ -194,7 +195,7 @@ describe('ShopPage', () => {
       'tabindex',
       '-1',
     );
-    expect(document.title).toBe('Shop');
+    expect(document.title).toBe('Shop | Parcel');
   });
 });
 

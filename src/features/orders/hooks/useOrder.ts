@@ -71,6 +71,7 @@ export function useOrder(orderId: string): UseOrderResult {
     staleTime: 0,
     refetchInterval: polling.refetchInterval,
     refetchIntervalInBackground: false,
+    refetchOnWindowFocus: polling.refetchOnWindowFocus,
   });
   const { data, refetch } = query;
 

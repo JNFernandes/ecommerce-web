@@ -5,7 +5,8 @@ import { Alert } from '@/shared/ui/Alert';
 import { Button } from '@/shared/ui/Button';
 import { BUTTON_VARIANTS, buttonBase } from '@/shared/ui/buttonStyles';
 import { EmptyState } from '@/shared/ui/EmptyState';
-import { NoAccessState } from '@/shared/ui/NoAccessState';
+import { NoAccessActions, NoAccessState } from '@/shared/ui/NoAccessState';
+import { PageTitle } from '@/shared/ui/PageTitle';
 import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { tabIdOf } from '@/shared/ui/tabIds';
 import { Tabs } from '@/shared/ui/Tabs';
@@ -19,6 +20,7 @@ import {
   LOAD_MORE_FAILED,
   LOADING_ORDERS,
   NO_ACCESS_DESCRIPTION,
+  NO_ACCESS_PAGE,
   NO_ACCESS_TITLE,
   NO_ORDERS,
   NO_ORDERS_DESCRIPTION,
@@ -26,6 +28,7 @@ import {
   ORDERS_HEADING,
   ORDERS_INTRO,
   ORDERS_TITLE,
+  REFERENCE_LABEL,
   SHOW_ALL_ORDERS,
   showingCount,
   STATUS_FILTER_ALL,
@@ -55,11 +58,12 @@ export function AdminOrdersPage() {
   if (list.state === 'forbidden') {
     return (
       <>
-        <title>{NO_ACCESS_TITLE}</title>
+        <PageTitle page={NO_ACCESS_PAGE} />
         <NoAccessState
           headingLevel={1}
           title={NO_ACCESS_TITLE}
           description={NO_ACCESS_DESCRIPTION}
+          actions={<NoAccessActions />}
         />
       </>
     );
@@ -68,7 +72,7 @@ export function AdminOrdersPage() {
   const selected = status ?? ALL;
   return (
     <section className="flex min-w-0 flex-col gap-6">
-      <title>{ORDERS_TITLE}</title>
+      <PageTitle page={ORDERS_TITLE} />
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 tabIndex={-1} className="text-2xl font-semibold text-ink">
@@ -145,9 +149,17 @@ function PanelContent({
           <p className="text-sm text-ink-soft">{showingCount(list.rows.length, list.totalCount)}</p>
           {list.nextPageError ? (
             <Alert tone="danger" title={LOAD_MORE_FAILED}>
-              <Button variant="outline" onClick={list.retryNextPage}>
-                {TRY_AGAIN}
-              </Button>
+              <div className="flex flex-col items-start gap-2">
+                {list.nextPageError.requestId ? (
+                  <p>
+                    {REFERENCE_LABEL}{' '}
+                    <code className="font-sans select-all">{list.nextPageError.requestId}</code>
+                  </p>
+                ) : null}
+                <Button variant="outline" onClick={list.retryNextPage}>
+                  {TRY_AGAIN}
+                </Button>
+              </div>
             </Alert>
           ) : list.hasNextPage ? (
             <Button

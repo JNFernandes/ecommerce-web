@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { formatAmount, formatMoney, isSupportedCurrency } from '@/shared/lib/money';
+import { shortOrderId } from '@/shared/lib/orders';
 import { BUTTON_VARIANTS, buttonBase } from '@/shared/ui/buttonStyles';
 import { ErrorState } from '@/shared/ui/ErrorState';
+import { PageTitle } from '@/shared/ui/PageTitle';
 import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { StatusBadge } from '@/shared/ui/StatusBadge';
 import { usePlacedOrder, type UsePlacedOrderResult } from './hooks/usePlacedOrder';
@@ -21,9 +23,11 @@ const EXPLANATION =
 export function OrderPlacedPage() {
   const { orderId = '' } = useParams();
   const view = usePlacedOrder(orderId);
+  // The short id joins the title once the order is known (recorded or read back).
+  const known = view.state === 'order' || view.state === 'recording';
   return (
     <section className="flex flex-col gap-6">
-      <title>Order placed</title>
+      <PageTitle page={known ? `Order placed ${shortOrderId(orderId)}` : 'Order placed'} />
       <p role="status" aria-live="polite" className="sr-only">
         {view.announcement}
       </p>
@@ -66,8 +70,13 @@ function PlacedContent({
         <>
           <Heading>Order placed</Heading>
           <ErrorState
-            title="We couldn't load this order."
-            description={<OrderId orderId={orderId} />}
+            title="We couldn't load this order"
+            description={
+              <>
+                <p>Your order was placed. Try again in a moment to see its status.</p>
+                <OrderId orderId={orderId} />
+              </>
+            }
             requestId={view.error?.requestId}
             onRetry={view.retry}
           />
@@ -157,7 +166,7 @@ function OrderLinks({ orderId }: { readonly orderId: string }) {
         All orders
       </Link>
       <Link to="/" className={`${buttonBase} ${BUTTON_VARIANTS.outline}`}>
-        Continue shopping
+        Go to the shop
       </Link>
     </div>
   );

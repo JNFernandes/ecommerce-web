@@ -79,7 +79,7 @@ describe('OrderDetailPage', () => {
     await screen.findByRole('heading', { level: 2, name: 'Summary' });
     const heading = screen.getByRole('heading', { level: 1, name: 'Order BBBBBBBB' });
     expect(heading).toHaveAttribute('tabindex', '-1');
-    expect(document.title).toBe('Order BBBBBBBB');
+    expect(document.title).toBe('Order BBBBBBBB | Parcel');
     expect(heading.parentElement).toHaveTextContent('Confirmed');
 
     expect(section('Summary')).toHaveTextContent(
@@ -187,6 +187,7 @@ describe('OrderDetailPage', () => {
     });
     const error = heading.closest('section') as HTMLElement;
     expect(error).toHaveTextContent(`Reference: ${ORDERS_REQUEST_ID}`);
+    expect(document.title).toBe('Order | Parcel');
     await expectNoA11yViolations(container);
     use(orderDetailHandlers.confirmed());
     await userEvent.click(within(error).getByRole('button', { name: 'Try again' }));
@@ -201,7 +202,9 @@ describe('OrderDetailPage', () => {
       name: "We couldn't load this order",
     });
     const error = heading.closest('section') as HTMLElement;
-    expect(error).toHaveTextContent("This account can't view orders");
+    expect(error).toHaveTextContent(
+      "This account can't view orders. Sign in with a customer account to see them.",
+    );
     expect(within(error).queryByRole('button')).not.toBeInTheDocument();
   });
 
@@ -233,6 +236,17 @@ describe('OrderDetailPage', () => {
     const layout = section('Items').parentElement?.parentElement;
     expect(layout).toHaveClass('grid', 'md:grid-cols-2');
     expect(pendingDetail.status).toBe('PENDING');
+  });
+
+  it('should_show_an_unknown_status_with_the_neutral_badge', async () => {
+    use(orderDetailHandlers.unknownStatus());
+    const { container } = renderPage(orderIds.unknown);
+    const badge = await screen.findByText('Unknown', { selector: 'span' });
+    expect(badge.querySelector('svg')).not.toBeNull();
+    expect(screen.getByRole('list', { name: 'Order timeline' })).toHaveTextContent(
+      'Status: Unknown',
+    );
+    await expectNoA11yViolations(container);
   });
 });
 

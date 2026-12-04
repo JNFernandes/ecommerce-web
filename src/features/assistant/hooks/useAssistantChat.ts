@@ -65,6 +65,8 @@ export interface ComposerSeed {
  */
 export interface AssistantChat {
   readonly view: 'loading' | 'notFound' | 'readError' | 'empty' | 'conversation';
+  /** The platform's request id of the failed read, shown with the read error (FR-020). */
+  readonly readErrorRequestId: string | undefined;
   /** The conversation's turns in order: what was read back, then what streamed since. */
   readonly turns: readonly Turn[];
   /** The approval card shown in each turn, by turn key. */
@@ -669,8 +671,14 @@ export function useAssistantChat(): AssistantChat {
           : 'readError';
   } else view = turns.length === 0 ? 'empty' : 'conversation';
 
+  const readErrorRequestId =
+    view === 'readError' && conversation.error instanceof ApiError
+      ? conversation.error.requestId
+      : undefined;
+
   return {
     view,
+    readErrorRequestId,
     turns,
     cards,
     streaming: streamingTurn !== undefined,

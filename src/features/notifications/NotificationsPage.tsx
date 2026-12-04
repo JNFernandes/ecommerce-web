@@ -1,6 +1,7 @@
 import type { ApiError } from '@/shared/api/errors';
 import { ErrorState } from '@/shared/ui/ErrorState';
-import { NoAccessState } from '@/shared/ui/NoAccessState';
+import { NoAccessActions, NoAccessState } from '@/shared/ui/NoAccessState';
+import { PageTitle } from '@/shared/ui/PageTitle';
 import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
 import { tabIdOf } from '@/shared/ui/tabIds';
 import { Tabs, type TabItem } from '@/shared/ui/Tabs';
@@ -28,14 +29,14 @@ function errorCause(error: ApiError | null): string {
 /**
  * `/notifications` (contracts/ui.md "Feed"): the signed-in customer's own notifications, newest
  * first, with "New" markers, the "Show" tabs (All / Order updates) and "Load more", in every state: loading (skeletons after 300 ms),
- * empty, no customer account, no access, error with Retry and success. Arrivals are announced in
+ * empty, no customer account, no access, error with Try again and success. Arrivals are announced in
  * the page's polite status region.
  */
 export function NotificationsPage() {
   const feed = useNotificationsFeed();
   return (
     <section className="flex min-w-0 flex-col gap-6">
-      <title>Notifications</title>
+      <PageTitle page="Notifications" />
       <h1 tabIndex={-1} className="text-2xl font-semibold text-ink">
         Notifications
       </h1>
@@ -80,6 +81,7 @@ function FeedContent({ feed }: { readonly feed: UseNotificationsFeedResult }) {
         <NoAccessState
           title="Notifications are available for customer accounts."
           description="Updates about orders are sent to the customer who placed them."
+          actions={<NoAccessActions />}
         />
       );
     case 'forbidden':
@@ -87,16 +89,16 @@ function FeedContent({ feed }: { readonly feed: UseNotificationsFeedResult }) {
         <NoAccessState
           title="You don't have access to notifications."
           description="This account can't view notifications."
+          actions={<NoAccessActions />}
         />
       );
     case 'error':
       return (
         <ErrorState
-          title="We couldn't load your notifications."
+          title="We couldn't load your notifications"
           description={errorCause(feed.error)}
           requestId={feed.error?.requestId}
           onRetry={feed.retry}
-          retryLabel="Retry"
         />
       );
     case 'empty':

@@ -2,6 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vite';
+import { SECURITY_HEADERS } from './security-headers.config.ts';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -18,6 +19,8 @@ export default defineConfig({
     },
   },
   preview: {
+    // The delivered app's headers (CSP and friends), so e2e and Lighthouse run under them.
+    headers: SECURITY_HEADERS,
     proxy: {
       '/api': { target: 'http://localhost:8090', changeOrigin: false },
     },

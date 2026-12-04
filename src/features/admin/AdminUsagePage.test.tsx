@@ -61,7 +61,7 @@ describe('AdminUsagePage', () => {
   it('should_have_the_title_a_focusable_heading_and_the_intro', async () => {
     use(usageHandlers.byDay(7));
     const { container } = renderPage();
-    expect(document.title).toBe('AI usage · Admin');
+    expect(document.title).toBe('AI usage | Parcel');
     expect(screen.getByRole('heading', { level: 1, name: 'AI usage' })).toHaveAttribute(
       'tabindex',
       '-1',
@@ -169,12 +169,14 @@ describe('AdminUsagePage', () => {
   it('should_show_the_failure_with_retry_and_reference', async () => {
     const usage = use(usageHandlers.sequence({ status: 500 }, { body: usageByDay(7) }));
     const { container } = renderPage();
-    expect(await screen.findByText('Something went wrong loading this page.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Something went wrong loading this page. Try again.'),
+    ).toBeInTheDocument();
     expect(screen.getByText(USAGE_REQUEST_ID)).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\b500\b/);
     await expectNoA11yViolations(container);
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('table', { name: 'Usage by day' })).toBeInTheDocument();
     expect(usage.requests).toHaveLength(2);
   });
@@ -185,9 +187,10 @@ describe('AdminUsagePage', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'You do not have access' }),
     ).toBeInTheDocument();
-    expect(document.title).toBe('You do not have access');
+    expect(document.title).toBe('No access | Parcel');
     expect(screen.getByRole('navigation', { name: 'Admin' })).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to the shop' })).toHaveAttribute('href', '/');
     await expectNoA11yViolations(container);
   });
 
@@ -282,7 +285,7 @@ describe('AdminUsagePage', () => {
       expect(await screen.findByText(message)).toBeInTheDocument();
       expect(within(panel()).queryByText(message)).not.toBeInTheDocument();
       expect(within(panel()).queryByRole('heading')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
       expect(container.textContent).not.toMatch(/422|Fake failure/);
       await expectNoA11yViolations(container);
     });

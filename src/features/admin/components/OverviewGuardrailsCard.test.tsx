@@ -66,9 +66,11 @@ describe('OverviewGuardrailsCard', () => {
         })}
       />,
     );
-    expect(screen.getByText('Something went wrong loading this page.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Something went wrong loading this page. Try again.'),
+    ).toBeInTheDocument();
     expect(screen.getByText('req-fake-1')).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledOnce();
     await expectNoA11yViolations(container);
   });

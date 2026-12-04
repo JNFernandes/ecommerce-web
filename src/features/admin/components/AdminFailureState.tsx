@@ -9,7 +9,7 @@ import {
   FAILURE_UNAVAILABLE,
   RANGE_REFUSED,
   REFERENCE_LABEL,
-  RETRY,
+  TRY_AGAIN,
 } from '../lib/copy';
 import type { AdminFailure, AdminFailureKind } from '../lib/failure';
 
@@ -27,7 +27,7 @@ const BODY: Readonly<Record<Exclude<AdminFailureKind, 'forbidden'>, string>> = {
 };
 
 /**
- * The error state of an admin page or card (research R7): plain words for the failure, **Retry**,
+ * The error state of an admin page or card (research R7): plain words for the failure, **Try again**,
  * and "Reference: …" with Copy when the response carried a request id. Never a status, a code or
  * the service's text. Renders nothing for `forbidden`: pages show `NoAccessState` themselves.
  */
@@ -39,7 +39,7 @@ export function AdminFailureState({ failure, onRetry, headingLevel = 2 }: AdminF
       title={FAILURE_TITLE}
       headingLevel={headingLevel}
       onRetry={onRetry}
-      retryLabel={RETRY}
+      retryLabel={TRY_AGAIN}
       description={
         <>
           <p>{BODY[failure.kind]}</p>

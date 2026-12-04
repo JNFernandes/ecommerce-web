@@ -63,7 +63,7 @@ describe('AdminOrderPage', () => {
     use(orderDetailHandlers.order(order));
     const { container } = renderPage();
     expect(await screen.findByRole('heading', { level: 2, name: 'Summary' })).toBeInTheDocument();
-    expect(document.title).toBe('Order 2EF4C203 · Admin');
+    expect(document.title).toBe('Admin order 2EF4C203 | Parcel');
     expect(screen.getByRole('heading', { level: 1, name: 'Order 2EF4C203' })).toHaveAttribute(
       'tabindex',
       '-1',
@@ -106,6 +106,7 @@ describe('AdminOrderPage', () => {
       await screen.findByRole('heading', { level: 1, name: 'Order not found' }),
     ).toBeInTheDocument();
     expect(screen.getByText('There is no order with this reference.')).toBeInTheDocument();
+    expect(document.title).toBe('Admin order | Parcel');
     await expectNoA11yViolations(container);
     await user.click(screen.getByRole('link', { name: 'Back to all orders' }));
     expect(router.state.location.pathname).toBe('/admin/orders');
@@ -131,10 +132,13 @@ describe('AdminOrderPage', () => {
     const user = userEvent.setup();
     use(orderDetailHandlers.sequence({ status: 500 }, detailAnswer(order)));
     const { container } = renderPage();
-    expect(await screen.findByText('Something went wrong loading this page.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Something went wrong loading this page. Try again.'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Order 2EF4C203' })).toBeInTheDocument();
+    expect(document.title).toBe('Admin order | Parcel');
     await expectNoA11yViolations(container);
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('table', { name: 'Items' })).toBeInTheDocument();
   });
 
@@ -144,9 +148,10 @@ describe('AdminOrderPage', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'You do not have access' }),
     ).toBeInTheDocument();
-    expect(document.title).toBe('You do not have access');
+    expect(document.title).toBe('No access | Parcel');
     expect(screen.getByRole('navigation', { name: 'Admin' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to the shop' })).toHaveAttribute('href', '/');
     await expectNoA11yViolations(container);
   });
 

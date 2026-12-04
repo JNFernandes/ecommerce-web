@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { BRAND } from '@/shared/lib/brand';
 import { Alert } from '@/shared/ui/Alert';
 import { ApprovalCard } from '@/shared/ui/ApprovalCard';
 import { AssistantExplanation } from '@/shared/ui/AssistantExplanation';
@@ -11,7 +12,9 @@ import { Checkbox } from '@/shared/ui/Checkbox';
 import { Dialog } from '@/shared/ui/Dialog';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { ErrorState } from '@/shared/ui/ErrorState';
-import { NoAccessState } from '@/shared/ui/NoAccessState';
+import { NoAccessActions, NoAccessState } from '@/shared/ui/NoAccessState';
+import { OfflineBanner } from '@/shared/ui/OfflineBanner';
+import { PageTitle } from '@/shared/ui/PageTitle';
 import { OrderRail } from '@/shared/ui/OrderRail';
 import { Pagination } from '@/shared/ui/Pagination';
 import { ProductPlate } from '@/shared/ui/ProductPlate';
@@ -159,7 +162,7 @@ export function StyleguidePage() {
 
   return (
     <div className="flex flex-col gap-10">
-      <title>Styleguide</title>
+      <PageTitle page="Styleguide" />
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold text-ink">Styleguide</h1>
         <p className="max-w-prose text-ink-soft">
@@ -182,6 +185,10 @@ export function StyleguidePage() {
         </ul>
         <p className="text-ink">
           Schibsted Grotesk with tabular numbers: 0123456789, 1111.11, 9999.99
+        </p>
+        <p className="text-sm text-ink-soft">
+          Until the web font loads, text uses Schibsted Grotesk Fallback: local Arial scaled to the
+          same metrics, so nothing moves when the font swaps.
         </p>
         <Row>
           <span className="rounded-image border border-ink-soft px-3 py-2">radius image (6)</span>
@@ -472,6 +479,20 @@ export function StyleguidePage() {
           headingLevel={2}
           description="This page is for administrators. If you think you should have access, ask an administrator."
         />
+        <NoAccessState
+          headingLevel={2}
+          title="With page actions"
+          description="A whole-page no-access state passes NoAccessActions: Go to the shop, and Go back when the tab has an earlier page."
+          actions={<NoAccessActions />}
+        />
+      </Section>
+
+      <Section title="Offline banner">
+        <OfflineBanner offline />
+        <p className="text-ink-soft">
+          Shown under the header while the browser is offline, in a polite status region that stays
+          in the page. It cannot be dismissed; online, the region is empty and takes no height.
+        </p>
       </Section>
 
       <Section title="Product plate">
@@ -799,7 +820,7 @@ export function StyleguidePage() {
       <Section title="App header">
         <div className="flex flex-col gap-4 rounded-panel border border-line">
           <AppHeader
-            brand="Shop"
+            brand={BRAND}
             navLabel="Example, signed in"
             cart={{ href: '/cart', count: 1 }}
             nav={[
@@ -817,7 +838,7 @@ export function StyleguidePage() {
             }}
           />
           <AppHeader
-            brand="Shop"
+            brand={BRAND}
             navLabel="Example, administrator"
             cart={{ href: '/cart', count: 3 }}
             nav={[
@@ -836,7 +857,7 @@ export function StyleguidePage() {
             }}
           />
           <AppHeader
-            brand="Shop"
+            brand={BRAND}
             navLabel="Example, more than 9 new notifications"
             cart={{ href: '/cart', count: 0 }}
             nav={[{ to: '/', label: 'Shop' }]}
@@ -851,7 +872,7 @@ export function StyleguidePage() {
             }}
           />
           <AppHeader
-            brand="Shop"
+            brand={BRAND}
             navLabel="Example, signed out, empty cart"
             cart={{ href: '/cart', count: 0 }}
             nav={[{ to: '/', label: 'Shop' }]}
@@ -859,7 +880,7 @@ export function StyleguidePage() {
             account={null}
           />
           <AppHeader
-            brand="Shop"
+            brand={BRAND}
             navLabel="Example, signed out, 1 item"
             cart={{ href: '/cart', count: 1 }}
             nav={[{ to: '/', label: 'Shop' }]}
@@ -867,7 +888,7 @@ export function StyleguidePage() {
             account={null}
           />
           <AppHeader
-            brand="Shop"
+            brand={BRAND}
             navLabel="Example, signed out, 3 items"
             cart={{ href: '/cart', count: 3 }}
             nav={[{ to: '/', label: 'Shop' }]}

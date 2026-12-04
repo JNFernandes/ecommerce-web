@@ -5,6 +5,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatAmount, formatMoney } from '@/shared/lib/money';
+import { shortOrderId } from '@/shared/lib/orders';
 import { expectNoA11yViolations } from '@/shared/test/axe';
 import {
   orderQueryHandlers,
@@ -49,7 +50,7 @@ async function expectLinks(orderId = PLACED_ORDER_ID): Promise<void> {
     `/orders/${encodeURIComponent(orderId)}`,
   );
   expect(screen.getByRole('link', { name: 'All orders' })).toHaveAttribute('href', '/orders');
-  expect(screen.getByRole('link', { name: 'Continue shopping' })).toHaveAttribute('href', '/');
+  expect(screen.getByRole('link', { name: 'Go to the shop' })).toHaveAttribute('href', '/');
 }
 
 beforeEach(() => {
@@ -85,6 +86,7 @@ describe('OrderPlacedPage', () => {
       vi.advanceTimersByTime(1);
     });
     expect(screen.getByText('Loading your order')).toBeInTheDocument();
+    expect(document.title).toBe('Order placed | Parcel');
     expect(screen.getByRole('heading', { level: 1, name: 'Order placed' })).toBeInTheDocument();
     vi.useRealTimers();
     await expectNoA11yViolations(container);
@@ -94,7 +96,7 @@ describe('OrderPlacedPage', () => {
     use(orderQueryHandlers.pending());
     const { container } = renderPage();
     expect(await screen.findByText('Pending')).toBeInTheDocument();
-    expect(document.title).toBe('Order placed');
+    expect(document.title).toBe(`Order placed ${shortOrderId(PLACED_ORDER_ID)} | Parcel`);
     expect(screen.getByRole('heading', { level: 1, name: 'Order placed' })).toBeInTheDocument();
     expect(screen.getByText(PLACED_ORDER_ID).closest('p')).toHaveTextContent(
       `Order ${PLACED_ORDER_ID}`,
@@ -184,11 +186,14 @@ describe('OrderPlacedPage', () => {
     const { container } = renderPage();
     const heading = await screen.findByRole('heading', {
       level: 2,
-      name: "We couldn't load this order.",
+      name: "We couldn't load this order",
     });
     const error = heading.closest('section') as HTMLElement;
     expect(within(error).getByText(PLACED_ORDER_ID)).toBeInTheDocument();
     expect(error).toHaveTextContent('Reference: req-fake-3');
+    expect(error).toHaveTextContent(
+      'Your order was placed. Try again in a moment to see its status.',
+    );
     await expectNoA11yViolations(container);
     use(orderQueryHandlers.pending());
     await userEvent.click(within(error).getByRole('button', { name: 'Try again' }));

@@ -43,7 +43,7 @@ describe('NotificationsPage', () => {
   it('should_set_the_title_and_a_focusable_heading', () => {
     serve([]);
     renderPage();
-    expect(document.title).toBe('Notifications');
+    expect(document.title).toBe('Notifications | Parcel');
     expect(screen.getByRole('heading', { level: 1, name: 'Notifications' })).toHaveAttribute(
       'tabindex',
       '-1',
@@ -129,7 +129,9 @@ describe('NotificationsPage', () => {
     expect(
       await screen.findByRole('heading', { name: "You don't have access to notifications." }),
     ).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to the shop' })).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('button', { name: 'Go back' })).not.toBeInTheDocument();
   });
 
   it('should_show_the_error_with_its_reference_and_recover_on_retry', async () => {
@@ -137,12 +139,12 @@ describe('NotificationsPage', () => {
     feed.answerWith(500);
     const { container } = renderPage();
     expect(
-      await screen.findByRole('heading', { name: "We couldn't load your notifications." }),
+      await screen.findByRole('heading', { name: "We couldn't load your notifications" }),
     ).toBeVisible();
     expect(screen.getByText(NOTIFICATIONS_REQUEST_ID)).toBeVisible();
     await expectNoA11yViolations(container);
     feed.answerWith('ok');
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Showing 2 of 2')).toBeVisible();
   });
 
@@ -150,7 +152,7 @@ describe('NotificationsPage', () => {
     serve([]).answerWith('invalidBody');
     renderPage();
     expect(
-      await screen.findByRole('heading', { name: "We couldn't load your notifications." }),
+      await screen.findByRole('heading', { name: "We couldn't load your notifications" }),
     ).toBeVisible();
   });
 

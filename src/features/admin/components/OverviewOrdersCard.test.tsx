@@ -74,7 +74,7 @@ describe('OverviewOrdersCard', () => {
     expect(
       screen.getByText('The admin data is unavailable right now. Try again shortly.'),
     ).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Retry' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledOnce();
     await expectNoA11yViolations(container);
   });

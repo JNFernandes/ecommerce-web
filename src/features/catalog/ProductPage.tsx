@@ -5,6 +5,7 @@ import { Button } from '@/shared/ui/Button';
 import { buttonBase, BUTTON_VARIANTS } from '@/shared/ui/buttonStyles';
 import { ErrorState } from '@/shared/ui/ErrorState';
 import { ArrowLeftIcon } from '@/shared/ui/icons';
+import { PageTitle } from '@/shared/ui/PageTitle';
 import { ProductPlate } from '@/shared/ui/ProductPlate';
 import { QuantityStepper } from '@/shared/ui/QuantityStepper';
 import { LoadingRegion, Skeleton } from '@/shared/ui/Skeleton';
@@ -53,7 +54,7 @@ function ProductContent({ view }: { readonly view: Exclude<ProductView, { status
     case 'loading':
       return (
         <>
-          <title>Product</title>
+          <PageTitle page="Product" />
           <h1 tabIndex={-1} className="sr-only">
             Product
           </h1>
@@ -63,7 +64,7 @@ function ProductContent({ view }: { readonly view: Exclude<ProductView, { status
     case 'error':
       return (
         <>
-          <title>Product</title>
+          <PageTitle page="Product" />
           <h1 tabIndex={-1} className={headingClasses}>
             Product
           </h1>
@@ -92,7 +93,7 @@ function ProductDetails({ view }: { readonly view: Extract<ProductView, { status
   const blocked = addable === 0;
   return (
     <div className="grid gap-6 sm:grid-cols-2 sm:items-start">
-      <title>{product.name}</title>
+      <PageTitle page={product.name} />
       <ProductPlate
         name={product.name}
         dimmed={stock.kind === 'soldOut'}
@@ -168,7 +169,7 @@ function ProductSkeleton() {
 function ProductNotFound() {
   return (
     <section className="flex flex-col items-start gap-4">
-      <title>Product not found</title>
+      <PageTitle page="Product" />
       <h1 tabIndex={-1} className={headingClasses}>
         Product not found
       </h1>

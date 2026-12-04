@@ -134,14 +134,26 @@ describe('RequireRole', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'You do not have access' }),
     ).toBeInTheDocument();
-    expect(document.title).toBe('You do not have access');
+    expect(document.title).toBe('No access | Parcel');
     expect(
       screen.getByText(
         'This page is for administrators. If you think you should have access, ask an administrator.',
       ),
     ).toBeInTheDocument();
     expect(adminLoader).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: 'Go to the shop' })).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('button', { name: 'Go back' })).not.toBeInTheDocument();
     await expectNoA11yViolations(container);
+  });
+
+  it('should_offer_go_back_on_no_access_when_there_is_a_previous_page', async () => {
+    window.history.replaceState({ idx: 1 }, '');
+    startTestSession();
+    const { container } = renderGuarded('/admin');
+    expect(screen.getByRole('link', { name: 'Go to the shop' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Go back' })).toBeInTheDocument();
+    await expectNoA11yViolations(container);
+    window.history.replaceState(null, '');
   });
 
   it('should_render_the_admin_page_for_an_administrator', async () => {

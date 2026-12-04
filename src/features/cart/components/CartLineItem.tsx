@@ -55,7 +55,7 @@ export function CartLineItem({
             <h2 id={nameId} className="text-lg font-semibold break-words text-ink">
               <Link
                 to={`/products/${encodeURIComponent(line.productId)}`}
-                className="underline-offset-4 hover:underline"
+                className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
               >
                 {line.name}
               </Link>

@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router';
 import { SIGN_IN_PATH } from '@/shared/api/unauthorized';
 import { safeReturnPath } from '@/shared/lib/returnPath';
+import { PageTitle } from '@/shared/ui/PageTitle';
 import { RegisterForm } from './components/RegisterForm';
 import { useRegister } from './hooks/useRegister';
 
@@ -16,7 +17,7 @@ export interface RegisterPageProps {
 export function RegisterPage({ resolveReturnPath = safeReturnPath }: RegisterPageProps) {
   const [params] = useSearchParams();
   const returnTo = params.get('returnTo');
-  const { submit, isPending, errorCopy, accountMayExist } = useRegister(
+  const { submit, isPending, errorCopy, errorReference, accountMayExist } = useRegister(
     resolveReturnPath(returnTo),
     returnTo,
   );
@@ -25,7 +26,7 @@ export function RegisterPage({ resolveReturnPath = safeReturnPath }: RegisterPag
 
   return (
     <section className="mx-auto flex w-full max-w-md flex-col gap-6">
-      <title>Create an account</title>
+      <PageTitle page="Create an account" />
       <h1 tabIndex={-1} className="text-2xl font-semibold text-ink">
         Create an account
       </h1>
@@ -33,6 +34,7 @@ export function RegisterPage({ resolveReturnPath = safeReturnPath }: RegisterPag
         onSubmit={submit}
         isPending={isPending}
         errorCopy={errorCopy}
+        errorReference={errorReference}
         accountMayExist={accountMayExist}
         signInHref={signInHref}
       />
