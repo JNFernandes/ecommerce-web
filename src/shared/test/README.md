@@ -36,3 +36,17 @@ MSW handlers, one file per service, shaped exactly like the service's documented
   script answers with `nextReply` / `nextDecision` / `nextRead` / `nextCreate`, and read
   `store.requests` (method, path, headers, body). Ids are fake UUIDs (`conversationId(n)`,
   `approvalId(n)`, `assistantOrderId(n)`, `messageId(n)`).
+- `handlers/admin.ts`: the US-07 admin reads (specs/007-admin-area/contracts/admin-api.md §6).
+  `adminOrdersHandlers.<scenario>()` answers only the `AdminOrders` GraphQL operation (the
+  `orders` query without `customerId`), filtering by the `status` variable and paging by
+  `offset`/`limit` with the right `totalCount`/`hasNextPage`: `allStatuses`, `paged(n)` (rows of
+  three fake customers), `rows(fixtures)`, `cancelledOnly`, `empty`, `unknownStatus` (`ON_HOLD`),
+  `forbidden`, `unauthenticated`, `unavailable` (HTTP 503), `serviceUnavailable` (GraphQL code),
+  `server`, `invalid`, `never` and `sequence(...answers)` (with `adminOrdersAnswer`); read the
+  variables with `variablesOf`. Rows come from `adminRow(n, overrides)` (`adminOrderId(n)`,
+  `adminCustomerId(k)`). `usageHandlers.<scenario>()` answers `GET /api/ai/usage/summary`,
+  echoing the requested `from`/`to`/`groupBy`: `byDay(days)`, `byModel` (a `null` key),
+  `byKind` (an unknown kind), `byGrouping`, `summary(fixture)`, `noUsage`, `unauthorized`,
+  `forbidden`, `rangeRefused` (422), `unavailable` (503 with `X-Request-Id`
+  `USAGE_REQUEST_ID`), `server`, `invalid` (a numeric cost), `never` and `sequence(...answers)`;
+  read the query with `usageQueryOf`. Model ids are obviously fake (`FAKE_MODEL_ID`).

@@ -249,6 +249,56 @@ export async function listMyOrders(
   return data.orders;
 }
 
+/**
+ * US-07 (specs/007-admin-area/contracts/admin-api.md §1): the documented `orders` query without
+ * `customerId`, which returns every order on the platform to an `ADMIN`, newest first. The
+ * selection is the same as `MyOrders`.
+ */
+export const ADMIN_ORDERS_QUERY = `query AdminOrders($status: OrderStatus, $limit: Int!, $offset: Int!) {
+  orders(status: $status, limit: $limit, offset: $offset) {
+    items {
+      orderId
+      customerId
+      status
+      placedAt
+      totalAmount
+      items {
+        quantity
+      }
+    }
+    totalCount
+    hasNextPage
+  }
+}`;
+
+/**
+ * Every order on the platform, for an ADMIN; the documented `orders` query without `customerId`.
+ * `status` is sent only when given; `limit` defaults to `ORDERS_PAGE_SIZE`. A safe, abortable
+ * read: `FORBIDDEN` rejects with `messageKey: 'forbidden'`, `UNAUTHENTICATED` runs the central
+ * handler.
+ */
+export async function listAllOrders(
+  args: {
+    readonly status?: OrderStatusFilter | undefined;
+    readonly offset: number;
+    readonly limit?: number;
+  },
+  options: { signal?: AbortSignal | undefined } = {},
+): Promise<OrdersPage> {
+  const variables: Record<string, unknown> = {
+    limit: args.limit ?? ORDERS_PAGE_SIZE,
+    offset: args.offset,
+  };
+  if (args.status !== undefined) variables.status = args.status;
+  const data = await graphqlQuery(
+    ADMIN_ORDERS_QUERY,
+    variables,
+    myOrdersDataSchema,
+    options.signal,
+  );
+  return data.orders;
+}
+
 /** The customer's pending orders (up to `PENDING_WATCH_LIMIT`), for the list's pending watch. */
 export async function listPendingOrderIds(
   customerId: string,

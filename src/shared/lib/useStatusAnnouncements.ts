@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { statusChangeMessage } from '@/shared/lib/orders';
+import { statusChangeMessage } from './orders';
 
 /** What the announcements follow of an order. */
 export interface AnnouncedOrder {

@@ -178,12 +178,12 @@ export function cancellationOutcome(
 }
 
 /**
- * The rows of a paged order list: pages flattened, each order kept at its first occurrence (offset
- * paging can repeat one when an order is placed meanwhile), and orders of another customer dropped.
+ * The rows of a paged order list: pages flattened in order, each order kept at its first
+ * occurrence (offset paging can repeat one when an order is placed meanwhile). No customer filter:
+ * the admin list (US-07) shows every customer's orders.
  */
-export function dedupeOrders<T extends { readonly orderId: string; readonly customerId: string }>(
+export function uniqueOrders<T extends { readonly orderId: string }>(
   pages: readonly { readonly items: readonly T[] }[],
-  customerId: string,
 ): T[] {
   const seen = new Set<string>();
   const rows: T[] = [];
@@ -191,8 +191,19 @@ export function dedupeOrders<T extends { readonly orderId: string; readonly cust
     for (const order of page.items) {
       if (seen.has(order.orderId)) continue;
       seen.add(order.orderId);
-      if (order.customerId === customerId) rows.push(order);
+      rows.push(order);
     }
   }
   return rows;
+}
+
+/**
+ * The rows of the customer's paged order list: `uniqueOrders`, with orders of another customer
+ * dropped.
+ */
+export function dedupeOrders<T extends { readonly orderId: string; readonly customerId: string }>(
+  pages: readonly { readonly items: readonly T[] }[],
+  customerId: string,
+): T[] {
+  return uniqueOrders(pages).filter((order) => order.customerId === customerId);
 }

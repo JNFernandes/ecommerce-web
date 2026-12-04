@@ -9,7 +9,7 @@ One folder per feature (`auth`, `catalog`, `cart`, `checkout`, `orders`, `notifi
 - **Forbidden:** another feature (move shared code to `src/shared`), `src/app`.
 - Each feature has exactly one TanStack Query key factory.
 
-Features so far (US-01 to US-06):
+Features so far (US-01 to US-07):
 
 - `auth`: sign-in and register screens, `useSignOut`, the `authKeys` factory. The screens are
   exported from `auth/pages` (loaded lazily by the router) and the hooks from `auth/index`, so
@@ -32,8 +32,8 @@ Features so far (US-01 to US-06):
   patched in place by `lib/applyOrderUpdate`) and `OrderDetailPage` (`/orders/:orderId`:
   `useOrder` with UUID check, customer scoping, one not-found state and polling while pending;
   `useProductNames`, `useOrderNotices` for the explanation, reason and refund, `useOrderAgain`),
-  both exported lazily from `orders/pages`; `useStatusAnnouncements` feeds each page's polite
-  status region. The `ordersKeys` factory is the only export of `orders/index`.
+  both exported lazily from `orders/pages`; `useStatusAnnouncements` (from `shared/lib`) feeds
+  each page's polite status region. The `ordersKeys` factory is the only export of `orders/index`.
 - `notifications` (US-05): the eager `notifications/index` exports only `useNotificationBadge`
   (the header count from the shared 30 s head read, ADR 0006) and the `notificationsKeys` factory,
   so the app layout can show the badge without the screens; `notifications/pages` (lazy) exports
@@ -53,7 +53,19 @@ Features so far (US-01 to US-06):
   `ORDERS_QUERY_ROOT` and `NOTIFICATIONS_QUERY_ROOT` (from `shared/api/services/*`), so it never
   imports `orders` or `notifications`. The open conversation id lives in `shared/store/assistant`
   (memory only). ADR 0004 records the approval UX.
-- `admin`: the administrators-only placeholder page, in its own chunk.
+- `admin` (US-07): the read-only admin area, never imported by another feature and never loaded
+  for a customer (the app reaches it only through `React.lazy` after the role check, research R2).
+  `admin/index` exports `AdminLayout` (the "Admin" sub-navigation and the outlet, a small chunk);
+  `admin/pages` exports `AdminOverviewPage`, `AdminOrdersPage`, `AdminOrderPage` and
+  `AdminUsagePage`, all in one lazy chunk. The view models are `useAdminOrders` (every order
+  through `listAllOrders`, infinite, de-duplicated by `uniqueOrders`, polled while a row is
+  pending), `useAdminOrdersFilter` (`?status=`), `useAdminOrder`, `useUsageQuery`
+  (`?from&to&groupBy`, invalid values read as the defaults), `useUsageSummary` (previous result
+  kept while updating) and `useAdminOverview` (two independent reads). `lib/failure` maps errors
+  to plain failures and `resolveView` makes `forbidden` win over earlier data; `lib/usageRange`
+  holds the UTC day helpers and `validateRange`; all copy is in `lib/copy`. The one key factory,
+  `adminKeys`, builds on `ORDERS_QUERY_ROOT` and `AI_USAGE_QUERY_ROOT` (from
+  `shared/api/services/*`), so it imports no other feature.
 - `catalog` (US-02): the Shop (home page) and the product detail page, the `catalogKeys` factory.
   The screens are exported from `catalog/pages` (lazy) and the key factory from `catalog/index`.
 

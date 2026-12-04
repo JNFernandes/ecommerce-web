@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/api/errors';
@@ -13,7 +14,7 @@ import { clearCart, useCartStore } from '@/shared/store/cart';
 import { useUiStore } from '@/shared/store/ui';
 import { expectNoA11yViolations } from '@/shared/test/axe';
 import { chatStore, failedAnswer, refusal } from '@/shared/test/handlers/assistant';
-import { identityHandlers } from '@/shared/test/handlers/identity';
+import { adminProfileFixture, identityHandlers, identityMe } from '@/shared/test/handlers/identity';
 import { inventoryHandlers } from '@/shared/test/handlers/inventory';
 import {
   notificationDetailHandlers,
@@ -36,9 +37,42 @@ import {
 } from '@/shared/test/session';
 import { createQueryClient } from './queryClient';
 import layoutSource from './AppLayout.tsx?raw';
+import adminPageRouteSource from './AdminPageRoute.tsx?raw';
+import adminRouteSource from './AdminRoute.tsx?raw';
 import { buildRoutes, styleguideLoader } from './routes';
 import routesSource from './routes.tsx?raw';
 import { wireSession } from './sessionWiring';
+
+/**
+ * Counts how often the admin modules are evaluated (`loads`) and their components rendered
+ * (`renders`), so the guard tests can prove a customer never loads or renders admin code. The real
+ * modules are used otherwise.
+ */
+const adminModule = vi.hoisted(() => ({ loads: 0, renders: 0 }));
+
+function counted<P extends object>(Component: (props: P) => ReactNode) {
+  return function Counted(props: P) {
+    adminModule.renders += 1;
+    return <Component {...props} />;
+  };
+}
+
+vi.mock('@/features/admin', async (importOriginal) => {
+  adminModule.loads += 1;
+  const actual = await importOriginal<typeof import('@/features/admin')>();
+  return { AdminLayout: counted(actual.AdminLayout) };
+});
+
+vi.mock('@/features/admin/pages', async (importOriginal) => {
+  adminModule.loads += 1;
+  const actual = await importOriginal<typeof import('@/features/admin/pages')>();
+  return {
+    AdminOverviewPage: counted(actual.AdminOverviewPage),
+    AdminOrdersPage: counted(actual.AdminOrdersPage),
+    AdminOrderPage: counted(actual.AdminOrderPage),
+    AdminUsagePage: counted(actual.AdminUsagePage),
+  };
+});
 
 function renderAt(
   path: string,
@@ -499,27 +533,135 @@ describe('route protection', () => {
     });
   });
 
-  it('should_tell_a_customer_they_have_no_access_to_admin', async () => {
+  describe('the admin area (US-07)', () => {
+    const ADMIN_ORDER_ID = '2ef4c203-0000-4000-8000-000000000001';
+
+    it('should_open_the_overview_with_the_sub_navigation_to_an_administrator', async () => {
+      startTestSession(testAdminProfile);
+      const { container } = renderAt('/admin');
+      expect(await screen.findByRole('heading', { level: 1, name: 'Admin' })).toBeInTheDocument();
+      const nav = screen.getByRole('navigation', { name: 'Admin' });
+      expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      await waitFor(() => {
+        expect(document.title).toBe('Admin overview');
+      });
+      await expectNoA11yViolations(container);
+    });
+
+    it.each([
+      ['/admin/orders', 'All orders', 'All orders · Admin', 'Orders'],
+      [`/admin/orders/${ADMIN_ORDER_ID}`, 'Order 2EF4C203', 'Order 2EF4C203 · Admin', 'Orders'],
+      ['/admin/ai-usage', 'AI usage', 'AI usage · Admin', 'AI usage'],
+    ])('should_render_%s_with_its_heading_and_title', async (path, heading, title, current) => {
+      startTestSession(testAdminProfile);
+      renderAt(path);
+      expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+      await waitFor(() => {
+        expect(document.title).toBe(title);
+      });
+      const nav = screen.getByRole('navigation', { name: 'Admin' });
+      expect(within(nav).getByRole('link', { name: current })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+    });
+
+    it('should_show_the_not_found_page_for_an_unknown_admin_address', async () => {
+      startTestSession(testAdminProfile);
+      renderAt('/admin/x');
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Page not found' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('navigation', { name: 'Admin' })).not.toBeInTheDocument();
+    });
+
+    it('should_reach_the_admin_screens_only_through_react_lazy', () => {
+      const staticImport = /^import[^;]*from\s+'@\/features\/admin/m;
+      expect(routesSource).not.toMatch(staticImport);
+      expect(layoutSource).not.toMatch(staticImport);
+      expect(routesSource).not.toContain("import('@/features/admin");
+      expect(adminRouteSource).toContain("import('@/features/admin')");
+      expect(adminPageRouteSource).toContain("import('@/features/admin/pages')");
+    });
+  });
+});
+
+/**
+ * US-07 guard (spec US3): a customer sees "You do not have access" on every admin address, with
+ * no admin request and no admin module loaded or rendered; signed out, every address goes through
+ * sign-in and back.
+ */
+describe('admin guard (US-07)', () => {
+  const ADMIN_PATHS = [
+    '/admin',
+    '/admin/orders',
+    '/admin/orders/2ef4c203-0000-4000-8000-000000000001',
+    '/admin/ai-usage',
+  ];
+  let requested: string[];
+
+  beforeEach(() => {
+    requested = [];
+    server.events.on('request:start', ({ request }) => {
+      requested.push(new URL(request.url).pathname);
+    });
+  });
+
+  afterEach(() => {
+    server.events.removeAllListeners();
+  });
+
+  it.each(ADMIN_PATHS)('should_tell_a_customer_they_have_no_access_to_%s', async (path) => {
     startTestSession();
-    const { container, router } = renderAt('/admin');
+    const before = { ...adminModule };
+    const { container, router } = renderAt(path);
     expect(
       await screen.findByRole('heading', { level: 1, name: 'You do not have access' }),
     ).toBeInTheDocument();
-    expect(locationOf(router)).toBe('/admin');
+    expect(
+      screen.getByText(
+        'This page is for administrators. If you think you should have access, ask an administrator.',
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.title).toBe('You do not have access');
+    });
+    expect(locationOf(router)).toBe(path);
+    expect(screen.queryByRole('navigation', { name: 'Admin' })).not.toBeInTheDocument();
+    expect(requested.filter((p) => p === '/api/graphql' || p.startsWith('/api/ai/usage'))).toEqual(
+      [],
+    );
+    expect(adminModule).toEqual(before);
     await expectNoA11yViolations(container);
   });
 
-  it('should_show_the_admin_placeholder_to_an_administrator', async () => {
-    startTestSession(testAdminProfile);
-    renderAt('/admin');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Admin' })).toBeInTheDocument();
-    expect(screen.getByText('The admin area is on its way')).toBeInTheDocument();
-  });
+  it.each(ADMIN_PATHS)(
+    'should_send_a_signed_out_visit_to_%s_through_sign_in_and_back',
+    async (path) => {
+      server.use(identityMe(adminProfileFixture), ...identityHandlers);
+      setSessionNavigator(() => Promise.resolve());
+      const rendersBefore = adminModule.renders;
+      const { router } = renderAt(path);
+      expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+      expect(locationOf(router)).toBe(`/sign-in?returnTo=${encodeURIComponent(path)}`);
+      expect(adminModule.renders).toBe(rendersBefore);
+      await signInThroughTheForm();
+      expect(await screen.findByRole('navigation', { name: 'Admin' })).toBeInTheDocument();
+      expect(locationOf(router)).toBe(path);
+    },
+  );
 
-  it('should_send_a_signed_out_visit_to_admin_to_sign_in', async () => {
-    const { router } = renderAt('/admin');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
-    expect(locationOf(router)).toBe('/sign-in?returnTo=%2Fadmin');
+  it('should_load_and_render_the_admin_modules_for_an_administrator', async () => {
+    startTestSession(testAdminProfile);
+    const rendersBefore = adminModule.renders;
+    renderAt('/admin/orders');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'All orders' }),
+    ).toBeInTheDocument();
+    expect(adminModule.renders).toBeGreaterThan(rendersBefore);
   });
 });
 

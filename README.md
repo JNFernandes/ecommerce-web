@@ -43,6 +43,15 @@ live order tracking, notifications and an AI assistant, and administrators an ad
 >   Notifications refresh. Failures and limits are plain messages with a next step and a
 >   reference; replaced answers leave no trace of the original; the open conversation is read back
 >   on return and nothing is stored in the browser (ADR 0004).
+> - **US-07 Admin area (read-only):** administrators get an "Admin" header link to `/admin`, with
+>   an Overview (orders by status on the newest 20 with the total, today's assistant calls and
+>   estimated cost, today's guardrail blocks, each card with its own states), **All orders**
+>   (every customer's orders newest first, a status filter kept in the address, "Load more",
+>   pending rows that update by themselves) with a read-only order page, and **AI usage** (calls,
+>   tokens, the estimated cost exactly as returned, latencies, rates and guardrail blocks for a
+>   range of UTC days, the last 7 by default, up to 90; grouped by day, model or kind as tiles, a
+>   chart and a table). Invalid ranges are refused on the page without a request. Customers see
+>   "You do not have access" and never load the admin code; the services enforce the role too.
 >
 > The other features arrive with their user stories.
 
