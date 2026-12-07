@@ -8,7 +8,10 @@
 #   a11y        Accessibility sweep: every route for axe, sideways scroll, 44 px targets, reduced
 #               motion and titles
 #   actionlint  Workflow lint: the workflows themselves are valid
-# All five are meant to be required checks on main (a branch-protection setting).
+#   image       Container image: builds the Dockerfile (Buildx, GitHub Actions cache, never
+#               pushed), then smoke-tests the running container (health, SPA fallback, 404s,
+#               caching, gzip and the security headers) and checks it runs as non-root
+# All six are meant to be required checks on main (a branch-protection setting).
 name: CI
 
 on:
@@ -121,3 +124,78 @@ jobs:
           name: accessibility-sweep-report
           path: playwright-report/
           retention-days: 7
+
+  image:
+    name: Container image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node major in the Dockerfile matches .nvmrc
+        run: |
+          nvmrc="$(tr -d '[:space:]' < .nvmrc)"
+          image="$(sed -nE 's/^FROM node:([0-9]+)\..*/\1/p' Dockerfile)"
+          if [ "$image" != "${nvmrc%%.*}" ]; then
+            echo "::error file=Dockerfile::the build stage uses Node ${image:-?}, .nvmrc says ${nvmrc}"
+            exit 1
+          fi
+      - name: Image metadata
+        id: meta
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then version="pr-${PR_NUMBER}"; else version="sha-${REVISION::7}"; fi
+          {
+            echo "version=${version}"
+            echo "revision=${REVISION}"
+            echo "created=$(git log -1 --format=%cI)"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build (not pushed)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          tags: ecommerce-web:ci
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            REVISION=${{ steps.meta.outputs.revision }}
+            CREATED=${{ steps.meta.outputs.created }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Start the container (read-only, no capabilities)
+        run: |
+          docker run -d --name web -p 8080:8080 --read-only --tmpfs /tmp --cap-drop ALL ecommerce-web:ci
+          for _ in $(seq 1 30); do
+            status="$(docker inspect -f '{{.State.Health.Status}}' web)"
+            [ "$status" = healthy ] && exit 0
+            sleep 1
+          done
+          echo "::error::the container is ${status} after 30 s"
+          exit 1
+      - name: Smoke test
+        run: node scripts/docker-smoke.mjs http://localhost:8080
+      - name: Image contents and labels
+        env:
+          REVISION: ${{ steps.meta.outputs.revision }}
+        run: |
+          [ "$(docker inspect -f '{{.Config.User}}' ecommerce-web:ci)" = 101 ]
+          [ "$(docker exec web id -u)" = 101 ]
+          docker run --rm --user 0 --entrypoint sh ecommerce-web:ci -c \
+            '! find / -xdev \( -name node_modules -o -name package.json -o -name "*.tsx" \) | grep .'
+          labels="$(docker inspect -f '{{json .Config.Labels}}' ecommerce-web:ci)"
+          echo "$labels"
+          echo "$labels" | grep -q "\"org.opencontainers.image.revision\":\"${REVISION}\""
+          echo "$labels" | grep -q '"org.opencontainers.image.source":"https://github.com/JNFernandes/ecommerce-web"'
+      - if: failure()
+        run: docker logs web
+      - if: always()
+        run: docker rm -f web

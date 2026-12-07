@@ -11,6 +11,8 @@ npm run dev             # http://localhost:5173, /api proxied to the gateway at 
 npm run check           # the full quality gate (what CI runs)
 npm run test            # Vitest only; npx vitest run <path> for one file
 npm run e2e             # Playwright against the production build
+docker build -t ecommerce-web:local .                      # the production image (nginx, :8080)
+node scripts/docker-smoke.mjs http://localhost:8080        # smoke-test a running container
 ```
 
 ## Gate order (after every task, before every commit)
@@ -24,9 +26,11 @@ npm run e2e             # Playwright against the production build
 `npm run check` runs all five in this order. Never commit a failing gate; warnings are blocking.
 Run `npm run e2e` before finishing a story that changes a critical flow.
 
-CI also runs Lighthouse CI (performance ≥ 90, accessibility ≥ 95, CLS ≤ 0.1), the PR title and
-branch-name rules, actionlint, and `security.yml` (gitleaks, npm audit, CodeQL). Pin new actions by
-commit SHA.
+CI also runs Lighthouse CI (performance ≥ 90, accessibility ≥ 95, CLS ≤ 0.1), the container image
+build and smoke test (never pushed), the PR title and branch-name rules, actionlint, and
+`security.yml` (gitleaks, npm audit, CodeQL). Pin new actions by commit SHA, and base images by
+exact tag and digest (the build stage's Node major must match `.nvmrc`). Run the image build and
+smoke test locally after changing the `Dockerfile`, `docker/` or the security headers.
 
 ## Rules summary
 
@@ -38,6 +42,9 @@ commit SHA.
   or touch browser storage. All HTTP goes through `shared/api`. Only `handleUnauthorized` handles
   `401`. No `dangerouslySetInnerHTML`; render API and assistant text as text. GraphQL uses
   variables; encode ids in paths.
+- **Headers and CSP:** `security-headers.config.ts` is the source; `docker/security-headers.conf`
+  must match it (unit-tested). Never relax the CSP to make code pass (no `'unsafe-inline'`, no
+  `'unsafe-eval'`): fix the code. `e2e/csp.spec.ts` fails on any violation.
 - **Contracts:** never invent an endpoint, field, enum or event. Sources: each service's
   README, `ecommerce-infra/docs/events.md`, `ecommerce-ai/docs/chat-contract.md`. Validate every
   response with zod. Anything unverifiable goes in `docs/api-assumptions.md`. Unknown enum values
