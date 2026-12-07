@@ -10,7 +10,9 @@ npm ci                  # install from the lockfile (never npm install in CI)
 npm run dev             # http://localhost:5173, /api proxied to the gateway at :8090
 npm run check           # the full quality gate (what CI runs)
 npm run test            # Vitest only; npx vitest run <path> for one file
-npm run e2e             # Playwright against the production build
+npm run e2e             # Playwright, mocked network, against the production build (PRs)
+npm run e2e:stack       # Playwright against the real stack at :8090 (docs/e2e.md)
+npm run e2e:demo        # the recorded demo walkthrough (e2e/artifacts/demo.webm)
 docker build -t ecommerce-web:local .                      # the production image (nginx, :8080)
 node scripts/docker-smoke.mjs http://localhost:8080        # smoke-test a running container
 ```
@@ -24,7 +26,8 @@ node scripts/docker-smoke.mjs http://localhost:8080        # smoke-test a runnin
 5. `npm run build` (bundle budgets: initial ≤ 200 kB gzipped, lazy chunk ≤ 100 kB)
 
 `npm run check` runs all five in this order. Never commit a failing gate; warnings are blocking.
-Run `npm run e2e` before finishing a story that changes a critical flow.
+Run `npm run e2e` before finishing a story that changes a critical flow, and `npm run e2e:stack`
+(with the stack up) when it changes how the app talks to a service.
 
 CI also runs Lighthouse CI (performance ≥ 90, accessibility ≥ 95, CLS ≤ 0.1), the container image
 build and smoke test (never pushed), the PR title and branch-name rules, actionlint, and
@@ -62,6 +65,12 @@ smoke test locally after changing the `Dockerfile`, `docker/` or the security he
   or personal data in logs or error reports.
 - **Tests:** MSW for HTTP (unhandled requests fail); query by role and name; names like
   `should_show_the_cancellation_reason_for_a_cancelled_order`; no fixed sleeps; fake fixtures.
+- **Real-stack e2e** (`e2e/stack`, `playwright.stack.config.ts`): nothing mocked; each test
+  registers its own `e2e-` users through `e2e/support/platform.ts` and reads the catalog instead
+  of hard-coding prices; waits go through `e2e/support/poll.ts`; services are stopped only through
+  the `services` fixture (it always restarts them). Type passwords with `fillPrivately` and clear
+  them with `clearSecrets`; files that sign in as the real admin set `trace: 'off'`. Tag
+  real-model tests `@llm`. Details in `docs/e2e.md`.
 - **Code quality:** no `any` without justification, `@ts-expect-error` with a reason, no
   `@ts-ignore`, no bare `eslint-disable`, no empty `catch`, no `console`, no dead code.
 

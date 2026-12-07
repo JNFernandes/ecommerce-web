@@ -51,4 +51,4 @@ different API origin is a change to this policy and to this page, in the same pu
 
 To check a running container by hand: `node scripts/docker-smoke.mjs http://localhost:8080`, or
 run the end-to-end tests against it by publishing it on port 4173 (`docker run -p 4173:8080 …`)
-before `npx playwright test --project=e2e`, which then reuses it instead of starting `vite preview`.
+before `npx playwright test --project=mocked`, which then reuses it instead of starting `vite preview`.

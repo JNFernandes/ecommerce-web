@@ -83,38 +83,60 @@ passwords are in the `ecommerce-infra` README) and the same eight steps.
 
 ## Scripts
 
-| Script                  | What it does                                                                                                                                                                        |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`           | Vite dev server on port 5173 with the `/api` proxy                                                                                                                                  |
-| `npm run build`         | Production build, then the bundle check: initial JS ≤ 200 kB and each lazy chunk ≤ 100 kB gzipped (a table on stdout and in the CI job summary), no demo guide, no fixture password |
-| `npm run preview`       | Serves the production build on port 4173 with the proxy and the [security headers](docs/security-headers.md)                                                                        |
-| `npm run lint`          | ESLint with zero warnings: typescript-eslint, react-hooks, jsx-a11y, import boundaries, no `console`, design-token rules, titles only through `PageTitle`                           |
-| `npm run format`        | Formats everything with Prettier                                                                                                                                                    |
-| `npm run format:check`  | Fails on unformatted files                                                                                                                                                          |
-| `npm run typecheck`     | `tsc --noEmit`, strict with `noUncheckedIndexedAccess`                                                                                                                              |
-| `npm run test`          | Vitest (unit, component, contract); MSW fails any unhandled request, so tests never touch the network                                                                               |
-| `npm run test:coverage` | Tests with coverage; fails below 80% lines on `src/features` and `src/shared`                                                                                                       |
-| `npm run e2e`           | Playwright, all three projects (run `npx playwright install chromium` once): `e2e` on the default build, `demo` on a demo-mode build, `sweep` on every route                        |
-| `npm run check`         | The quality gate: lint → format:check → typecheck → test:coverage → build. CI runs it                                                                                               |
+| Script                  | What it does                                                                                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`           | Vite dev server on port 5173 with the `/api` proxy                                                                                                                                    |
+| `npm run build`         | Production build, then the bundle check: initial JS ≤ 200 kB and each lazy chunk ≤ 100 kB gzipped (a table on stdout and in the CI job summary), no demo guide, no fixture password   |
+| `npm run preview`       | Serves the production build on port 4173 with the proxy and the [security headers](docs/security-headers.md)                                                                          |
+| `npm run lint`          | ESLint with zero warnings: typescript-eslint, react-hooks, jsx-a11y, import boundaries, no `console`, design-token rules, titles only through `PageTitle`                             |
+| `npm run format`        | Formats everything with Prettier                                                                                                                                                      |
+| `npm run format:check`  | Fails on unformatted files                                                                                                                                                            |
+| `npm run typecheck`     | `tsc --noEmit`, strict with `noUncheckedIndexedAccess`                                                                                                                                |
+| `npm run test`          | Vitest (unit, component, contract); MSW fails any unhandled request, so tests never touch the network                                                                                 |
+| `npm run test:coverage` | Tests with coverage; fails below 80% lines on `src/features` and `src/shared`                                                                                                         |
+| `npm run e2e`           | Playwright with a mocked network, all three projects (run `npx playwright install chromium` once): `mocked` on the default build, `demo` on a demo-mode build, `sweep` on every route |
+| `npm run e2e:stack`     | Playwright against the real platform at `http://localhost:8090` (see [End-to-end tests](#end-to-end-tests))                                                                           |
+| `npm run e2e:demo`      | The recorded demo walkthrough against the real platform, written to `e2e/artifacts/demo.webm`                                                                                         |
+| `npm run check`         | The quality gate: lint → format:check → typecheck → test:coverage → build. CI runs it                                                                                                 |
 
-Run one Playwright project with `npx playwright test --project=e2e` (or `demo`, or `sweep`).
+Run one Playwright project with `npx playwright test --project=mocked` (or `demo`, or `sweep`).
 
 ## Continuous integration
 
-| Workflow         | Job                                                                                                                                                |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`         | **Quality gate**: `npm ci`, `npm run check`, `npm audit --audit-level=high`, with the bundle table in the job summary                              |
-| `ci.yml`         | **Lighthouse CI** on `/`, `/cart`, `/orders`, `/assistant` and `/products/SKU-001`: performance ≥ 90, accessibility ≥ 95, CLS ≤ 0.1 (median of 3)  |
-| `ci.yml`         | **End-to-end (Playwright)**: the `e2e` and `demo` projects, with every service mocked                                                              |
-| `ci.yml`         | **Accessibility sweep**: every route for axe at 1280 and 360 px, no sideways scroll, 44 px targets, nothing animating under reduced motion, titles |
-| `ci.yml`         | **Workflow lint** (actionlint)                                                                                                                     |
-| `ci.yml`         | **Container image**: builds the [Docker](#docker) image (never pushed) and smoke-tests the running container                                       |
-| `pr-rules.yml`   | Conventional Commits title with a scope and the branch naming convention                                                                           |
-| `security.yml`   | gitleaks (full history), npm audit, CodeQL (TypeScript and Actions); also weekly                                                                   |
-| `dependabot.yml` | Weekly grouped updates for npm, GitHub Actions and the Dockerfile's base images                                                                    |
+| Workflow         | Job                                                                                                                                                        |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`         | **Quality gate**: `npm ci`, `npm run check`, `npm audit --audit-level=high`, with the bundle table in the job summary                                      |
+| `ci.yml`         | **Lighthouse CI** on `/`, `/cart`, `/orders`, `/assistant` and `/products/SKU-001`: performance ≥ 90, accessibility ≥ 95, CLS ≤ 0.1 (median of 3)          |
+| `ci.yml`         | **End-to-end (Playwright)**: the `mocked` and `demo` projects, with every service mocked                                                                   |
+| `e2e-stack.yml`  | **End-to-end (real stack)**: nightly, on demand and on PRs that change `e2e/` or the `Dockerfile`; not required. See [End-to-end tests](#end-to-end-tests) |
+| `ci.yml`         | **Accessibility sweep**: every route for axe at 1280 and 360 px, no sideways scroll, 44 px targets, nothing animating under reduced motion, titles         |
+| `ci.yml`         | **Workflow lint** (actionlint)                                                                                                                             |
+| `ci.yml`         | **Container image**: builds the [Docker](#docker) image (never pushed) and smoke-tests the running container                                               |
+| `pr-rules.yml`   | Conventional Commits title with a scope and the branch naming convention                                                                                   |
+| `security.yml`   | gitleaks (full history), npm audit, CodeQL (TypeScript and Actions); also weekly                                                                           |
+| `dependabot.yml` | Weekly grouped updates for npm, GitHub Actions and the Dockerfile's base images                                                                            |
 
 Every job blocks a merge once it is a required check in branch protection. Actions are pinned by
 commit SHA.
+
+## End-to-end tests
+
+Two Playwright layers (constitution XII). Pull requests run the **mocked** specs (`e2e/*.spec.ts`,
+`npm run e2e`) against the production build with every service mocked. The **real-stack** specs
+(`e2e/stack/*.spec.ts`, `npm run e2e:stack`) run nightly against the whole platform from
+`ecommerce-infra`, through the gateway at `http://localhost:8090`: sign-in, shopping and ordering,
+an order held pending while Payments and Inventory are stopped, the assistant with the real model
+and its approval card (`@llm`), notifications, the admin boundary, an Inventory outage, and an axe
+sweep with real data. Each test registers its own users; nothing existing is touched.
+
+```bash
+E2E_COMPOSE_DIR=../ecommerce-infra npm run e2e:stack   # with the stack up and healthy
+```
+
+Admin tests need `ADMIN_EMAIL` and `ADMIN_PASSWORD`; `@llm` tests need `E2E_LLM=true`; tests that
+stop services need `E2E_COMPOSE_DIR`. Each is skipped with a message when its variable is missing.
+How to run, what each spec proves, the duration, the token cost and how to read failures:
+[`docs/e2e.md`](docs/e2e.md).
 
 ## Architecture
 
@@ -216,6 +238,7 @@ There is no `latest`: deployments name an immutable tag (`sha-…` or `X.Y.Z`).
 ## Documentation
 
 - Demo guide: [`docs/demo.md`](docs/demo.md)
+- End-to-end tests against the real platform: [`docs/e2e.md`](docs/e2e.md)
 - UI audit (states, keyboard, small screens, accessibility, findings): [`docs/ui-audit.md`](docs/ui-audit.md)
 - Security headers (the policy and where it is enforced): [`docs/security-headers.md`](docs/security-headers.md)
 - Design system: [`docs/design-system.md`](docs/design-system.md)
