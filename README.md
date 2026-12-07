@@ -108,9 +108,10 @@ Run one Playwright project with `npx playwright test --project=e2e` (or `demo`, 
 | `ci.yml`         | **End-to-end (Playwright)**: the `e2e` and `demo` projects, with every service mocked                                                              |
 | `ci.yml`         | **Accessibility sweep**: every route for axe at 1280 and 360 px, no sideways scroll, 44 px targets, nothing animating under reduced motion, titles |
 | `ci.yml`         | **Workflow lint** (actionlint)                                                                                                                     |
+| `ci.yml`         | **Container image**: builds the [Docker](#docker) image (never pushed) and smoke-tests the running container                                       |
 | `pr-rules.yml`   | Conventional Commits title with a scope and the branch naming convention                                                                           |
 | `security.yml`   | gitleaks (full history), npm audit, CodeQL (TypeScript and Actions); also weekly                                                                   |
-| `dependabot.yml` | Weekly grouped updates for npm and GitHub Actions                                                                                                  |
+| `dependabot.yml` | Weekly grouped updates for npm, GitHub Actions and the Dockerfile's base images                                                                    |
 
 Every job blocks a merge once it is a required check in branch protection. Actions are pinned by
 commit SHA.
@@ -161,17 +162,62 @@ docs/            ADRs, design system, demo guide, UI audit, security headers, AP
   placeholder (a backend follow-up in the [UI audit](docs/ui-audit.md)).
 - **English only.**
 
-## Delivery
+## Docker
 
-The app must be served with the headers in [`docs/security-headers.md`](docs/security-headers.md).
-`vite preview` already sends them, so the end-to-end tests and Lighthouse run under the real
-policy. The production `Dockerfile` is a separate chore.
+The [`Dockerfile`](Dockerfile) builds the production image in two stages:
+
+1. **build**: `node:24.x-alpine` (the major in [`.nvmrc`](.nvmrc), pinned by exact tag and digest)
+   runs `npm ci` and `npm run build`, so the bundle budgets are enforced in the image too.
+   `VITE_API_BASE_URL` is a build argument and defaults to `/api`.
+2. **runtime**: `nginxinc/nginx-unprivileged` (pinned by exact tag and digest) serves only the
+   built files from `/usr/share/nginx/html` on port **8080** as the unprivileged user (uid 101).
+   No Node.js, `node_modules`, source or dev dependency ends up in it (CI checks).
+
+```bash
+docker build -t ecommerce-web:local .
+docker run --rm -p 8080:8080 --read-only --tmpfs /tmp --cap-drop ALL ecommerce-web:local
+node scripts/docker-smoke.mjs http://localhost:8080   # the smoke test CI runs
+```
+
+What [`docker/nginx.conf`](docker/nginx.conf) does:
+
+| Path                                      | Response                                                                                                        |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `/healthz`                                | `200 ok`: the image's `HEALTHCHECK` and the compose healthcheck                                                 |
+| `/assets/*`                               | Vite's hashed files with `Cache-Control: public, max-age=31536000, immutable`; a missing one is a `404`         |
+| `/`, `/index.html` and every client route | `index.html` with `Cache-Control: no-cache`, so a deploy is picked up on the next load (`/orders` is the shell) |
+| A missing file with a static extension    | A real `404` (`.js`, `.css`, `.png`, `.woff2`, …), never the shell, so a stale chunk fails visibly              |
+| `/api/*`                                  | `404`: the gateway routes `/api`, so reaching this container is a routing mistake                               |
+
+Every response, errors included, carries the [security headers](docs/security-headers.md); gzip is
+on and `server_tokens` is off. Access logs record the path without the query string. The
+container works with a read-only root filesystem (`--tmpfs /tmp`) and no capabilities.
+
+Out of scope: TLS (the ecommerce-infra gateway terminates it), runtime configuration (the API base
+is fixed at build time) and a CDN.
+
+### Image labels and tags
+
+The image carries the OCI labels `org.opencontainers.image.source`, `revision` (the commit),
+`version` (the tag below), `created` (the commit time, so rebuilds are reproducible), `title`
+and `description`, set from build arguments by CI.
+
+Images are not pushed yet. When they are, to `ghcr.io/jnfernandes/ecommerce-web`:
+
+| Tag                   | When                                    | Mutable                           |
+| --------------------- | --------------------------------------- | --------------------------------- |
+| `sha-<7-char commit>` | every commit on `main`                  | no                                |
+| `main`                | every commit on `main`                  | yes: the newest `main` build      |
+| `X.Y.Z` and `X.Y`     | a release tag `vX.Y.Z`                  | `X.Y.Z` no; `X.Y` follows patches |
+| `pr-<number>`         | every pull request (CI only, local tag) | never pushed                      |
+
+There is no `latest`: deployments name an immutable tag (`sha-…` or `X.Y.Z`).
 
 ## Documentation
 
 - Demo guide: [`docs/demo.md`](docs/demo.md)
 - UI audit (states, keyboard, small screens, accessibility, findings): [`docs/ui-audit.md`](docs/ui-audit.md)
-- Security headers: [`docs/security-headers.md`](docs/security-headers.md)
+- Security headers (the policy and where it is enforced): [`docs/security-headers.md`](docs/security-headers.md)
 - Design system: [`docs/design-system.md`](docs/design-system.md)
 - API assumptions and open questions: [`docs/api-assumptions.md`](docs/api-assumptions.md)
 - Architecture decisions: [`docs/adr/`](docs/adr/README.md)

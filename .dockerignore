@@ -1,0 +1,39 @@
+# Build context of the Dockerfile: only what `npm ci` and `npm run build` need.
+# Dependencies are installed inside the image from the lockfile, never copied in.
+node_modules
+dist
+dist-demo
+
+# Secrets and local configuration (VITE_API_BASE_URL is a build argument)
+.env
+.env.*
+
+# Version control, CI, editors and agents
+.git
+.gitattributes
+.github
+.editorconfig
+.vscode
+.idea
+.specify
+.claude
+
+# Tests, reports and their output
+coverage
+test-results
+playwright-report
+blob-report
+.lighthouseci
+e2e
+playwright.config.ts
+lighthouserc.json
+*.log
+
+# Documentation and specs (not needed to build or serve the app)
+docs
+specs
+**/*.md
+
+# The image's own build files
+Dockerfile
+.dockerignore

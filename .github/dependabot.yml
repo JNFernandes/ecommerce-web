@@ -34,3 +34,20 @@ updates:
     groups:
       github-actions:
         patterns: ['*']
+
+  # The Dockerfile's base images (pinned by tag and digest). Node majors follow .nvmrc, so they
+  # are changed by hand together with it; CI fails when the two differ.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      docker-images:
+        patterns: ['*']
+    ignore:
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
