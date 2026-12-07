@@ -4,13 +4,17 @@ const DEFAULT_URL = 'http://localhost:4173';
 const DEMO_URL = 'http://localhost:4174';
 
 /**
- * End-to-end tests run against production builds served by `vite preview`, which sends the
- * security headers (security-headers.config.ts). Three projects (specs/008 contracts/quality-ci.md):
+ * End-to-end tests with a mocked network (constitution XII, the pull-request layer) run against
+ * production builds served by `vite preview`, which sends the security headers
+ * (security-headers.config.ts). Three projects (specs/008 contracts/quality-ci.md):
  *
- * - `e2e`: the default build (demo mode off), every spec except the demo guide and the sweep.
+ * - `mocked`: the default build (demo mode off), every spec except the demo guide and the sweep.
  * - `demo`: a demo-mode build (`VITE_DEMO_MODE=true`) on its own port, for `demo.spec.ts`.
  * - `sweep`: the accessibility, layout and title sweep of every route (the demo row uses 4174).
+ *
+ * e2e/stack holds the specs against the real platform: `playwright.stack.config.ts`, docs/e2e.md.
  */
+const STACK_SPECS = '**/stack/**';
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -22,18 +26,20 @@ export default defineConfig({
   },
   projects: [
     {
-      name: 'e2e',
-      testIgnore: ['**/demo.spec.ts', '**/sweep.spec.ts'],
+      name: 'mocked',
+      testIgnore: ['**/demo.spec.ts', '**/sweep.spec.ts', STACK_SPECS],
       use: { ...devices['Desktop Chrome'], baseURL: DEFAULT_URL },
     },
     {
       name: 'demo',
       testMatch: '**/demo.spec.ts',
+      testIgnore: STACK_SPECS,
       use: { ...devices['Desktop Chrome'], baseURL: DEMO_URL },
     },
     {
       name: 'sweep',
       testMatch: '**/sweep.spec.ts',
+      testIgnore: STACK_SPECS,
       use: { ...devices['Desktop Chrome'], baseURL: DEFAULT_URL },
     },
   ],

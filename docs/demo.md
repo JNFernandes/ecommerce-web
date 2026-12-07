@@ -79,6 +79,23 @@ are never written in this app, its guide or its bundle, and sign-in is never fil
    - What to look for: sign out, sign in as the administrator, and see calls, tokens and the
      estimated cost for the last 7 days.
 
+## Recording the walkthrough
+
+`npm run e2e:demo` plays the eight steps against the running stack and records them
+(`e2e/stack/demo.spec.ts`, Playwright project `stack-demo`: 1280×720, slowed down). It needs the
+whole platform: `ADMIN_EMAIL` and `ADMIN_PASSWORD`, `E2E_LLM=true` and `E2E_COMPOSE_DIR` (it pauses
+Payments so the second order stays pending for step 7); see [`docs/e2e.md`](e2e.md). The video is
+written to `e2e/artifacts/demo.webm`, which is git-ignored: never commit videos.
+
+To turn it into the README GIF (ffmpeg, two passes for a palette that keeps the text sharp):
+
+```bash
+ffmpeg -i e2e/artifacts/demo.webm   -vf "fps=10,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5"   -loop 0 e2e/artifacts/demo.gif
+```
+
+Trim first with `-ss <start> -to <end>` before `-i` if needed. Check the GIF's size before adding
+it to the README; keep it under about 10 MB.
+
 ## Known limitation
 
 Step 7 needs a **pending** order. In the compose stack an order usually confirms within seconds

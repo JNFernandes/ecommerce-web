@@ -33,6 +33,7 @@
     "security-headers.config.ts",
     "vitest.config.ts",
     "playwright.config.ts",
+    "playwright.stack.config.ts",
     "eslint.config.js"
   ]
 }

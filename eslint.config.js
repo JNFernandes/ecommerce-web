@@ -69,6 +69,7 @@ export default tseslint.config(
       'coverage',
       'playwright-report',
       'test-results',
+      'e2e/artifacts',
       '.specify',
       '.claude',
       'public/mockServiceWorker.js',
