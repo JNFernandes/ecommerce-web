@@ -1,0 +1,193 @@
+# End-to-end tests against the real platform (constitution XII: pull requests run the mocked
+# Playwright projects in ci.yml; this runs nightly against the real compose stack). Not required
+# for merging. docs/e2e.md explains every spec, the variables and how to read a failure.
+#
+# It checks out ecommerce-infra and every service repository as siblings inside the workspace
+# (the infra compose file builds each service from ../ecommerce-<name>, and the web app from
+# ../ecommerce-web, i.e. this checkout), starts the whole stack, waits until it is healthy, runs
+# `npm run e2e:stack` against the gateway at http://localhost:8090 and always tears it down.
+#
+# Repositories: all public (JNFernandes/ecommerce-*), so no token is needed. If one became private,
+# add a fine-grained token with read access to it as the secret E2E_CHECKOUT_TOKEN and pass
+# `token: ${{ secrets.E2E_CHECKOUT_TOKEN }}` to its checkout step.
+#
+# Secrets (all optional):
+#   ADMIN_EMAIL, ADMIN_PASSWORD  seed the administrator in Identity and sign the admin specs in;
+#                                without them the admin specs are skipped
+#   ANTHROPIC_API_KEY            the real model for ecommerce-ai; with it the @llm specs run
+#                                (E2E_LLM=true), without it they are skipped with a notice
+# Variables (optional): ANTHROPIC_MODEL (default claude-haiku-5-5).
+name: E2E (real stack)
+
+on:
+  schedule:
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+    inputs:
+      infra_ref:
+        description: ecommerce-infra branch, tag or SHA to run against
+        required: false
+        default: main
+  pull_request:
+    paths:
+      - 'e2e/**'
+      - 'Dockerfile'
+      - 'docker/**'
+      - 'playwright.stack.config.ts'
+      - '.github/workflows/e2e-stack.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-stack-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stack:
+    name: End-to-end (real stack)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      INFRA_DIR: ${{ github.workspace }}/ecommerce-infra
+      HAS_LLM_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+    steps:
+      - name: Check out ecommerce-web
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ecommerce-web
+          persist-credentials: false
+      - name: Check out ecommerce-infra
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JNFernandes/ecommerce-infra
+          ref: ${{ inputs.infra_ref || 'main' }}
+          path: ecommerce-infra
+          persist-credentials: false
+      - name: Check out ecommerce-orders
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JNFernandes/ecommerce-orders
+          path: ecommerce-orders
+          persist-credentials: false
+      - name: Check out ecommerce-payments
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JNFernandes/ecommerce-payments
+          path: ecommerce-payments
+          persist-credentials: false
+      - name: Check out ecommerce-inventory
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JNFernandes/ecommerce-inventory
+          path: ecommerce-inventory
+          persist-credentials: false
+      - name: Check out ecommerce-notifications
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JNFernandes/ecommerce-notifications
+          path: ecommerce-notifications
+          persist-credentials: false
+      - name: Check out ecommerce-identity
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JNFernandes/ecommerce-identity
+          path: ecommerce-identity
+          persist-credentials: false
+      - name: Check out ecommerce-ai
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JNFernandes/ecommerce-ai
+          path: ecommerce-ai
+          persist-credentials: false
+
+      # Identity signs tokens with a key that is never committed (ecommerce-identity README,
+      # `npm run keys:generate`): a throwaway 2048-bit RSA pair for this run only, in the same
+      # PKCS#8/SPKI format. Readable by the container's non-root user; the runner is ephemeral.
+      - name: Generate the Identity signing key
+        working-directory: ecommerce-identity
+        run: |
+          mkdir -p keys
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out keys/private.pem 2>/dev/null
+          openssl pkey -in keys/private.pem -pubout -out keys/public.pem
+          chmod 0644 keys/private.pem keys/public.pem
+
+      - name: Say whether the @llm specs run
+        run: |
+          if [ "$HAS_LLM_KEY" = true ]; then
+            echo "E2E_LLM=true" >> "$GITHUB_ENV"
+          else
+            echo "E2E_LLM=false" >> "$GITHUB_ENV"
+            echo "::notice::The ANTHROPIC_API_KEY secret is not set: the @llm specs are skipped and ecommerce-ai uses its deterministic fallback."
+          fi
+
+      - name: Build and start the stack
+        working-directory: ecommerce-infra
+        env:
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          ADMIN_NAME: Administrator
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ secrets.ANTHROPIC_API_KEY != '' && (vars.ANTHROPIC_MODEL || 'claude-haiku-5-5') || '' }}
+        run: docker compose --profile apps up -d --build
+
+      - name: Wait until the stack is healthy
+        working-directory: ecommerce-infra
+        run: |
+          deadline=$((SECONDS + 900))
+          unhealthy() {
+            docker compose --profile apps ps --format '{{.Service}} {{.Health}}' \
+              | grep -E '^(orders|inventory|notifications|identity|ai|web) ' | grep -vc ' healthy$'
+          }
+          until curl -fsS -o /dev/null http://localhost:8090/healthz \
+            && curl -fsS -o /dev/null 'http://localhost:8090/api/inventory/products?limit=1' \
+            && curl -fsS -o /dev/null http://localhost:8090/api/ai/health \
+            && [ "$(unhealthy)" = 0 ]; do
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::The stack was not healthy after 15 minutes."
+              exit 1
+            fi
+            sleep 5
+          done
+          docker compose --profile apps ps
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ecommerce-web/.nvmrc
+          cache: npm
+          cache-dependency-path: ecommerce-web/package-lock.json
+      - name: Install dependencies
+        working-directory: ecommerce-web
+        run: npm ci
+      - name: Install Chromium
+        working-directory: ecommerce-web
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the stack specs
+        working-directory: ecommerce-web
+        env:
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          E2E_COMPOSE_DIR: ${{ env.INFRA_DIR }}
+        run: npm run e2e:stack
+
+      - name: Show the services' state and logs
+        if: failure()
+        working-directory: ecommerce-infra
+        run: |
+          docker compose --profile apps ps -a
+          docker compose --profile apps logs --no-color --tail 200
+
+      - name: Upload the report, traces and failure media
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-stack-report
+          path: ecommerce-web/e2e/artifacts/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Tear the stack down
+        if: always()
+        working-directory: ecommerce-infra
+        run: docker compose --profile apps down -v --remove-orphans
